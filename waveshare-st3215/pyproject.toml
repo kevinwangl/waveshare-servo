@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "waveshare-st3215"
+version = "0.1.0"
+description = "Control an ST3215 through the Waveshare Servo Driver with ESP32 using angle and speed"
+readme = "README.md"
+requires-python = ">=3.9"
+dependencies = ["pyserial>=3.5", "stservo-sdk"]
+
+[project.optional-dependencies]
+dev = ["pytest"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src", "../STServo_Python"]
+testpaths = ["tests"]
+markers = [
+    "hardware: connected ST3215 on the Waveshare board",
+]
