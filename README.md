@@ -5,6 +5,7 @@
 - `STServo_Python`：协议库，包名 `stservo-sdk`，导入名 `scservo_sdk`
 - `waveshare-st3215`：应用 SDK，导入名 `waveshare_st3215`，入口 `Waveshare.open()`
 - `docs/ST3215_SDK方案.md`：方案
+- `ST Servo`：ESP32 控制板固件源码，以及编译脚本 `build.sh` 和刷写脚本 `flash.sh`，用法见 `ST Servo/README.md`
 
 应用包只引用协议库，不复制 `scservo_sdk`。
 
