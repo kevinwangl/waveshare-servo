@@ -86,16 +86,7 @@ const char index_html[] PROGMEM = R"rawliteral(
         <label align="center"><button class="button" onclick="toggleCheckbox(1, 7, 0, 0);">Speed+</button></label>
         <label align="center"><button class="button" onclick="toggleCheckbox(1, 8, 0, 0);">Speed-</button></label>
     <p>
-        <label align="center"><button class="button" onclick="toggleCheckbox(1, 9, 0, 0);">ID to Set+</button></label>
-        <label align="center"><button class="button" onclick="toggleCheckbox(1, 10, 0, 0);">ID to Set-</button></label>
-    <p>
-        <label align="center"><button class="button" onclick="setMiddle();">Set Middle Position</button></label>
-        <label align="center"><button class="button" onclick="setNewID();">Set New ID</button></label>
-    <p>
-        <label align="center"><button class="button" onclick="setServoMode();">Set Servo Mode</button></label>
-        <label align="center"><button class="button" onclick="setStepperMode();">Set Motor Mode</button></label>
-    <p>
-        <label align="center"><button class="button" id="serialForwarding" onclick="serialForwarding();">Start Serial Forwarding</button></label>
+    <span>USB serial forwarding and TCP bridge (port 8888) are always on.</span>
     <p>
         <label align="center"><button class="button" onclick="setRole(0);">Normal</button></label>
         <label align="center"><button class="button" onclick="setRole(1);">Leader</button></label>
@@ -104,8 +95,6 @@ const char index_html[] PROGMEM = R"rawliteral(
         <label align="center"><button class="button" onclick="toggleCheckbox(1, 20, 0, 0);">RainbowON</button></label>
         <label align="center"><button class="button" onclick="toggleCheckbox(1, 21, 0, 0);">RainbowOFF</button></label>
     <script>
-        serialForwardStatus = false;
-
         function toggleCheckbox(inputT, inputI, inputA, inputB) {
             var xhr = new XMLHttpRequest();
             xhr.open("GET", "cmd?inputT="+inputT+"&inputI="+inputI+"&inputA="+inputA+"&inputB="+inputB, true);
@@ -166,53 +155,6 @@ const char index_html[] PROGMEM = R"rawliteral(
                 var r=confirm("Set the role as Follower. Dev will receive data via ESP-NOW.");
                 if(r==true){
                     toggleCheckbox(1, 19, 0, 0);
-                }
-            }
-        }
-
-        function setMiddle(){
-            var r=confirm("The middle position of the active servo will be set.");
-            if(r==true){
-                toggleCheckbox(1, 11, 0, 0);
-            }
-        }
-
-        function setServoMode(){
-            var r=confirm("The active servo will be set as servoMode.");
-            if(r==true){
-                toggleCheckbox(1, 12, 0, 0);
-            }
-        }
-
-        function setStepperMode(){
-            var r=confirm("The active servo will be set as motorMode.");
-            if(r==true){
-                toggleCheckbox(1, 13, 0, 0);
-            }
-        }
-
-        function setNewID(){
-            var r=confirm("A new ID of the active servo will be set.");
-            if(r==true){
-                toggleCheckbox(1, 16, 0, 0);
-            }
-        }
-
-        function serialForwarding(){
-            if(!serialForwardStatus){
-                var r=confirm("Do you want to start serial forwarding?");
-                if(r){
-                    toggleCheckbox(1, 14, 0, 0);
-                    serialForwardStatus = true;
-                    document.getElementById("serialForwarding").innerHTML = "Stop Serial Forwarding";
-                }
-            }
-            else{
-                var r=confirm("Do you want to stop serial forwarding?");
-                if(r){
-                    toggleCheckbox(1, 15, 0, 0);
-                    serialForwardStatus = false;
-                    document.getElementById("serialForwarding").innerHTML = "Start Serial Forwarding";
                 }
             }
         }

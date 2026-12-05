@@ -65,9 +65,22 @@ struct_message myData;
 // set the max ID.
 int MAX_ID = 20;
 
-// modeSelected.
-// set the SERIAL_FORWARDING as true to control the servos with USB.
-bool SERIAL_FORWARDING = false;
+// 串口转发开机即打开，并且一直开着。USB 和 TCP 8888 端口都转发原始舵机包，见 BUS.h。
+bool SERIAL_FORWARDING = true;
+
+// 固件版本，网页 /api/info 返回，SDK 用它判断能否走 TCP 原始包通道。
+#define FW_VERSION "st-bridge-1"
+#define BRIDGE_TCP_PORT 8888
+
+// USB 串口专门给应用收发舵机包，调试文字默认不输出。改成 1 才打印。
+#define DEBUG_SERIAL 0
+#if DEBUG_SERIAL
+#define DBG_PRINT(...)   Serial.print(__VA_ARGS__)
+#define DBG_PRINTLN(...) Serial.println(__VA_ARGS__)
+#else
+#define DBG_PRINT(...)   do {} while (0)
+#define DBG_PRINTLN(...) do {} while (0)
+#endif
 
 // OLED Screen Dispaly.
 // Row1: MAC address.
@@ -93,17 +106,19 @@ int    WIFI_RSSI;
 #else
 #define ARDUINO_RUNNING_CORE 1
 #endif
-#include <ArduinoJson.h>
-StaticJsonDocument<256> jsonCmdReceive;
 #include "RGB_CTRL.h"
 #include "STSCTRL.h"
+#include "BUS.h"
 #include "CONNECT.h"
 #include "BOARD_DEV.h"
 
 
 void setup() {
+  Serial.setRxBufferSize(1024);
   Serial.begin(115200);
   while(!Serial) {}
+
+  busInit();
 
   InitRGB();
 
@@ -124,7 +139,12 @@ void setup() {
   RGBoff();
 
   delay(1000);
+  // 开机扫描在转发任务启动前完成，不会和应用的请求冲突。
   pingAll(true);
+
+  // 扫描期间 USB 收到的字节不是完整请求，丢掉。
+  while(Serial.available()) { Serial.read(); }
+  bridgeBegin();
 
   threadInit();
 }

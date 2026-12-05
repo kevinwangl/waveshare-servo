@@ -21,6 +21,13 @@ def shift(angle, delta):
 
 @pytest.fixture(scope="module")
 def wifi_bus():
+    from waveshare_st3215.bridge import board_info
+
+    try:
+        if board_info(HOST) is not None:
+            pytest.skip("新固件走 WiFi 原始包通道，由 test_hardware.py 覆盖；这里只测旧固件的网页点动")
+    except OSError:
+        pass
     bus = None
     driver = None
     servo = None

@@ -5,7 +5,7 @@
 - `STServo_Python`：协议库，包名 `stservo-sdk`，导入名 `scservo_sdk`
 - `waveshare-st3215`：应用 SDK，导入名 `waveshare_st3215`，入口 `Waveshare.open()`
 - `docs/ST3215_SDK方案.md`：方案
-- `ST Servo`：ESP32 控制板固件源码，以及编译脚本 `build.sh` 和刷写脚本 `flash.sh`，用法见 `ST Servo/README.md`
+- `ST Servo`：ESP32 控制板固件源码，以及编译和刷写脚本（macOS 用 `build.sh`、`flash.sh`，Windows 用 `build.ps1`、`flash.ps1`），用法见 `ST Servo/README.md`
 
 应用包只引用协议库，不复制 `scservo_sdk`。
 
@@ -15,4 +15,4 @@ py -3 -m pip install -e "waveshare-st3215[dev]"
 py -3 -m pytest waveshare-st3215
 ```
 
-网页上要先打开 Serial Forwarding。本机硬件测试默认使用 COM3。
+控制板刷 `st-bridge-1` 固件后，开机即打开 USB 串口转发和 WiFi 热点，不用再去网页操作。硬件测试自动找 CP210x 串口；电脑连上 `ESP32_DEV` 时，同一套硬件测试会再走 WiFi 跑一遍。

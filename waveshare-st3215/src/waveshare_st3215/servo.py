@@ -23,6 +23,7 @@ from waveshare_st3215.units import (
 )
 
 DEFAULT_ACC = 50
+ACTION_SETTLE_S = 0.02
 
 
 @dataclass
@@ -104,6 +105,8 @@ class Servo:
     def action(self):
         result = self._driver.RegAction()
         check(self._driver, result)
+        # 广播 action 没有回包，舵机要几毫秒才开始动。马上查 moving 会读到 0。
+        time.sleep(ACTION_SETTLE_S)
 
     def stop(self):
         position, result, error = self._driver.ReadPos(self.id)
@@ -134,6 +137,7 @@ def sync_move(driver, targets, speed):
     result = driver.groupSyncWrite.txPacket()
     driver.groupSyncWrite.clearParam()
     check(driver, result)
+    time.sleep(ACTION_SETTLE_S)
 
 
 class Waveshare:
@@ -144,14 +148,29 @@ class Waveshare:
     @classmethod
     def open(cls, port=None, mode="serial", host="192.168.4.1"):
         if mode == "wifi":
-            from waveshare_st3215.wifi import WifiDriver
-
-            return cls(WifiDriver(host), None)
+            return cls._open_wifi(host)
         if mode != "serial":
             raise ServoError(f"未知模式 {mode}")
         port_name = port or find_port()
         handler, driver = connect(port_name)
         return cls(driver, handler)
+
+    @classmethod
+    def _open_wifi(cls, host):
+        """新固件走 TCP 原始包通道，功能和串口一样；旧固件退回网页点动。"""
+        from waveshare_st3215.bridge import board_info, connect_tcp
+
+        try:
+            info = board_info(host)
+        except OSError as exc:
+            raise ServoError(f"连不上 WiFi 控制板 {host}: {exc}") from exc
+        if info is not None:
+            handler, driver = connect_tcp(host, int(info["bridge_port"]))
+            return cls(driver, handler)
+
+        from waveshare_st3215.wifi import WifiDriver
+
+        return cls(WifiDriver(host), None)
 
     def servo(self, servo_id, zero_deg=0.0, invert=False):
         return Servo(self._driver, servo_id, zero_deg=zero_deg, invert=invert)
@@ -159,6 +178,8 @@ class Waveshare:
     def action(self):
         result = self._driver.RegAction()
         check(self._driver, result)
+        # 广播 action 没有回包，舵机要几毫秒才开始动。马上查 moving 会读到 0。
+        time.sleep(ACTION_SETTLE_S)
 
     def sync_move(self, targets, speed):
         sync_move(self._driver, targets, speed)

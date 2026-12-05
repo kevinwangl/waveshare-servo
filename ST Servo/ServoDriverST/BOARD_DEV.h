@@ -1,7 +1,6 @@
 #include <Wire.h>
 TaskHandle_t ScreenUpdateHandle;
 TaskHandle_t ClientCmdHandle;
-TaskHandle_t serialTaskHandle = NULL;
 
 // SSD1306: 0x3C
 #include <Adafruit_SSD1306.h>
@@ -14,7 +13,7 @@ Adafruit_SSD1306 display(SCREEN_WIDTH, SCREEN_HEIGHT, &Wire, OLED_RESET);
 
 void InitScreen(){
   if(!display.begin(SSD1306_SWITCHCAPVCC, SCREEN_ADDRESS)) {
-    Serial.println(F("SSD1306 allocation failed"));
+    DBG_PRINTLN(F("SSD1306 allocation failed"));
   }
   display.clearDisplay();
   display.display();
@@ -82,23 +81,23 @@ void pingAll(bool searchCommand){
       if(PingStatus!=-1){
         listID[searchNum] = i;
         ServoType[i] = st.readByte(i, 3);
-        Serial.print("----------->");Serial.print(i);Serial.print("<-----------");Serial.println("");
-        Serial.print("----------->");Serial.print(ServoType[i]);Serial.print("<-----------");Serial.println("");
+        DBG_PRINT("----------->");DBG_PRINT(i);DBG_PRINT("<-----------");DBG_PRINTLN("");
+        DBG_PRINT("----------->");DBG_PRINT(ServoType[i]);DBG_PRINT("<-----------");DBG_PRINTLN("");
         searchNum++;
       }
       // delay(1);
     }
 
-    Serial.println("ID:");
+    DBG_PRINTLN("ID:");
     for(int i = 0; i< searchNum; i++){
-      Serial.print(listID[i]);Serial.print(" ");
-      Serial.println("");
+      DBG_PRINT(listID[i]);DBG_PRINT(" ");
+      DBG_PRINTLN("");
     }
 
-    Serial.println("Type:");
+    DBG_PRINTLN("Type:");
     for(int i = 0; i< searchNum; i++){
-      Serial.print(ServoType[i]);Serial.print(" ");
-      Serial.println("");
+      DBG_PRINT(ServoType[i]);DBG_PRINT(" ");
+      DBG_PRINTLN("");
     }
 
     searchedStatus = false;
@@ -126,36 +125,19 @@ void espNowSendData(){
   esp_err_t result = esp_now_send(broadcastAddress, (uint8_t *) &myData, sizeof(myData));
    
   if (result == ESP_OK) {
-    Serial.println("Sent with success");
+    DBG_PRINTLN("Sent with success");
   }
   else {
-    Serial.println("Error sending the data");
+    DBG_PRINTLN("Error sending the data");
   }
   delay(200);
 }
 
 
+// 后台轮询：只在转发空闲时读舵机，刷新网页和 OLED 用的缓存。
 void InfoUpdateThreading(void *pvParameter){
   while(1){
-    if(!SERIAL_FORWARDING && !RAINBOW_STATUS){
-      getFeedBack(listID[activeNumInList]);
-      getWifiStatus();
-      screenUpdate();
-      delay(threadingInterval);
-      pingAll(searchCmd);
-    }
-    else if(SERIAL_FORWARDING){
-      display.clearDisplay();
-      display.setTextSize(1);
-      display.setTextColor(SSD1306_WHITE);
-      display.setCursor(0,0);
-      display.println(F(" - - - - - - - -"));
-      display.println(F("SERIAL_FORWARDING"));
-      display.println(F(" - - - - - - - -"));
-      display.display();
-      delay(1000);
-    }
-    else if(RAINBOW_STATUS){
+    if(RAINBOW_STATUS){
       display.clearDisplay();
       display.setTextSize(3);
       display.setTextColor(SSD1306_WHITE);
@@ -163,24 +145,16 @@ void InfoUpdateThreading(void *pvParameter){
       display.println(F("RAINBOW"));
       display.display();
       rainbow(30);
+      continue;
     }
-  }
-}
-
-
-void workingModeSelect(){
-  if(SERIAL_FORWARDING){
-    while(SERIAL_FORWARDING){
-      server.handleClient();
-      if (Serial.available()){
-        usbRead = Serial.read();
-        Serial1.write(usbRead);
-      }
-      if (Serial1.available()){
-        stsRead = Serial1.read();
-        Serial.write(stsRead);
-      }
+    if(busIdleFor(BUS_IDLE_POLL_MS) && busLock(50)){
+      getFeedBack(listID[activeNumInList]);
+      pingAll(searchCmd);
+      busUnlock();
     }
+    getWifiStatus();
+    screenUpdate();
+    delay(threadingInterval);
   }
 }
 
@@ -188,83 +162,16 @@ void workingModeSelect(){
 void clientThreading(void *pvParameter){
   while(1){
     server.handleClient();
-    workingModeSelect();
-    if(!DEV_ROLE){
-      delay(clientInterval);
-    }
     if(DEV_ROLE == 1){
       espNowSendData();
     }
+    delay(clientInterval);
   }
-}
-
-void jsonCmdReceiveHandler()
-{
-	int cmdType = jsonCmdReceive["T"].as<int>();
-	switch(cmdType)
-  {
-    case CMD_TORQUE_CTRL:	servoTorqueCtrl(254,
-												jsonCmdReceive["cmd"]
-												);break;  
-    case CMD_JOINT:	WriteServoPos(
-												jsonCmdReceive["id"],
-												jsonCmdReceive["pos"],
-												jsonCmdReceive["spd"],
-                        jsonCmdReceive["acc"]
-												);break;
-    case CMD_SET_MIDDLE:	
-                        setMiddle(
-												jsonCmdReceive["id"]
-												);break;                                        
-  }
-
-}
-
-void serialCtrl() {
-  static String receivedData;
-  if(!SERIAL_FORWARDING)
-  {
-  while (Serial.available() > 0) {
-    char receivedChar = Serial.read();
-    receivedData += receivedChar;
-
-    // Detect the end of the JSON string based on a specific termination character
-    if (receivedChar == '\n') {
-      // Now we have received the complete JSON string
-      DeserializationError err = deserializeJson(jsonCmdReceive, receivedData);
-      if (err == DeserializationError::Ok) {
-        jsonCmdReceiveHandler();
-      } else {
-        // Handle JSON parsing error here
-      }
-      // Reset the receivedData for the next JSON string
-      receivedData = "";
-    }
-  }
-  }
-}
-
-void serialTask(void *arg)
-{
-    
-    while(1)
-    {//Serial.println("serial task start");
-        serialCtrl();
-        vTaskDelay(1);
-    }
 }
 
 
 void threadInit(){
+  xTaskCreatePinnedToCore(&bridgeTask, "Bridge", 4096, NULL, 6, &bridgeTaskHandle, ARDUINO_RUNNING_CORE);
   xTaskCreatePinnedToCore(&InfoUpdateThreading, "InfoUpdate", 4000, NULL, 5, &ScreenUpdateHandle, ARDUINO_RUNNING_CORE);
   xTaskCreate(&clientThreading, "Client", 4000, NULL, 5, &ClientCmdHandle);
-   xTaskCreatePinnedToCore(
-    serialTask,           // 任务函数
-    "SerialTask",         // 名称
-    4096,                 // 栈大小
-    NULL,                 // 参数
-    5,                    // 优先级
-    &serialTaskHandle,    // 任务句柄
-    ARDUINO_RUNNING_CORE         
-  );
 }

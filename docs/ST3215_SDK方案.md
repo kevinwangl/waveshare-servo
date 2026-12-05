@@ -1,13 +1,13 @@
 # ST3215 应用层 SDK 方案
 
-状态：待确认，未开始实现。
+状态：已实现。控制板已刷 `st-bridge-1` 固件，串口和 WiFi 硬件测试都通过。
 
 目标：在现有 `scservo_sdk` 之上封装一层应用接口。调用方只使用角度（度）和转速（度/秒）。Windows 和 macOS 安装同一个纯 Python 包。入口只对应微雪控制板，类名用 `Waveshare`，不用缩写。
 
 已验证的硬件链路：
 
 - 舵机：ST3215，ID 1，型号 777，协议 `sms_sts`
-- 控制板：微雪 Servo Driver with ESP32，网页里打开 Serial Forwarding
+- 控制板：微雪 Servo Driver with ESP32，刷 `ST Servo/` 编出的 `st-bridge-1` 固件，开机即转发
 - 电脑到控制板：USB 串口 115200。打开串口时 DTR、RTS 必须保持低，否则 ESP32 复位并退出转发
 - 控制板到舵机：板内 1000000，应用层不直接使用这个波特率
 - 位置范围：0–4095 步对应 0°–360°
@@ -96,7 +96,7 @@ from waveshare_st3215 import Waveshare
 bus = Waveshare.open()                         # 串口转发，自动找 CP210x
 bus = Waveshare.open("COM3")                   # Windows 指定串口
 bus = Waveshare.open("/dev/cu.usbserial-xxxx") # macOS 指定串口
-bus = Waveshare.open(mode="wifi")              # 连上 ESP32_DEV 后走网页接口
+bus = Waveshare.open(mode="wifi")              # 连上 ESP32_DEV 后走 TCP 原始包通道
 bus = Waveshare.open(mode="wifi", host="192.168.4.1")
 servo = bus.servo(1)
 
@@ -109,7 +109,9 @@ servo.torque(False)
 
 串口模式：波特率 115200，打开前把 DTR、RTS 置低。直连 USB-TTL 不走这个入口。
 
-WiFi 模式：电脑连接热点 `ESP32_DEV`，密码 `12345678`，访问 `http://192.168.4.1`。控制板固件没有“转到指定角度”的单条指令，只有读状态、力矩、停止、中位，以及 `Position+` / `Position-` 和速度加减。因此 WiFi 的 `move_to` 用闭环完成：先把板子上的速度调到目标附近，再向目标方向点动，读到角度进入误差内后停止。`prepare`、`action`、`sync_move` 固件没有对应接口，WiFi 模式下调用会抛出 `ServoError`。
+WiFi 模式：电脑连接热点 `ESP32_DEV`，密码 `12345678`。SDK 先读 `http://192.168.4.1/api/info`。`st-bridge-1` 固件返回 `bridge_port`（8888），SDK 用 `TcpPortHandler` 连这个端口，收发和串口完全一样的舵机包，所以所有操作都和串口模式相同，`ping()` 也返回型号 777。
+
+旧固件没有 `/api/info`，SDK 退回下面的网页点动方式。旧固件没有“转到指定角度”的单条指令，只有读状态、力矩、停止、中位，以及 `Position+` / `Position-` 和速度加减。因此 WiFi 的 `move_to` 用闭环完成：先把板子上的速度调到目标附近，再向目标方向点动，读到角度进入误差内后停止。`prepare`、`action`、`sync_move` 固件没有对应接口，WiFi 模式下调用会抛出 `ServoError`。
 
 软件零点和方向两种模式都使用：
 
@@ -157,7 +159,9 @@ SDK 内不使用 `msvcrt` 或 `termios`。Mac 上若 `ls /dev/cu.*` 看不到新
 
 每条应用操作先有 mock 测试。串口断言发给 `sms_sts` 的参数，WiFi 断言发给 `http://192.168.4.1` 的路径和查询参数。
 
-| 应用操作 | 串口 | WiFi |
+下表的 WiFi 一列只适用于旧固件。新固件下 WiFi 和串口相同。
+
+| 应用操作 | 串口 | WiFi（旧固件） |
 |---|---|---|
 | `ping()` | Ping，核对型号 777 | `readID` 里包含该 ID |
 | `read()` | 位置、速度、负载、电压、温度、电流、运动标志、力矩 | 解析 `readSTS` 的 Position、Speed、Voltage、Temper、Load、Torque |
@@ -206,9 +210,11 @@ SDK 内不使用 `msvcrt` 或 `termios`。Mac 上若 `ls /dev/cu.*` 看不到新
 - `move_to` 会按目标方向发出点动，进入误差后发出 Stop
 - `prepare`、`sync_move` 抛出 `ServoError`
 
-`test_hardware.py` 是串口真机，已经覆盖 ping、读状态、移动、转速、力矩、停止、预写动作、同步写、`zero_deg`、`invert` 和不存在的 ID。
+`test_bridge.py`：本机假 TCP 控制板，覆盖原始包通道的 ping、小端读写、超时、丢弃迟到回包，以及按 `/api/info` 选择通道。
 
-`test_hardware_wifi.py` 是 WiFi 真机。连不上 `http://192.168.4.1/readID` 时跳过。覆盖 ping、读状态、小角度 `move_to`、`stop`、力矩开关，以及 `prepare` 在 WiFi 模式下被拒绝。行程同样限制在 ±15°，结束时回到原角度。
+`test_hardware.py` 是真机，串口和 WiFi 原始包通道各跑一遍，已经覆盖 ping、读状态、移动、转速、力矩、停止、预写动作、同步写、`zero_deg`、`invert` 和不存在的 ID。
+
+`test_hardware_wifi.py` 只测旧固件的网页点动。板子是新固件或连不上 `http://192.168.4.1` 时跳过。覆盖 ping、读状态、小角度 `move_to`、`stop`、力矩开关，以及 `prepare` 在 WiFi 模式下被拒绝。行程同样限制在 ±15°，结束时回到原角度。
 
 运行：
 
@@ -271,7 +277,7 @@ py -3 -m twine upload dist/*
 
 ## 11. 不做的事
 
-- 不改微雪控制板固件
+- 控制板固件只改转发和调度，不加写 EPROM 的功能
 - 不把 USB 波特率改成 1000000
 - 不在默认测试里让舵机连续旋转
 - 不把直连 USB-TTL 做成 `Waveshare.open()` 的一种模式

@@ -73,7 +73,7 @@ void getFeedBack(byte servoID){
       temperRead[servoID] = st.ReadTemper(-1);
       modeRead[servoID] = st.ReadMode(servoID);
     }else{
-      if(serialFeedback){Serial.println("FeedBack err");}
+      if(serialFeedback){DBG_PRINTLN("FeedBack err");}
     }
   }
 
@@ -84,6 +84,9 @@ void servoInit(){
   Serial1.begin(1000000, SERIAL_8N1, S_RXD, S_TXD);
   sc.pSerial = &Serial1;
   st.pSerial = &Serial1;
+  // 1M 波特率下舵机 1 ms 内就会回包。默认 100 ms 会让找不到舵机时长时间占住总线。
+  sc.IOTimeOut = 10;
+  st.IOTimeOut = 10;
   while(!Serial1) {}
 
   for (int i = 0; i < MAX_ID; i++){
@@ -93,60 +96,7 @@ void servoInit(){
 }
 
 
-void setMiddle(byte InputID){
-  if((ServoType[listID[activeNumInList]] == 9)||(ServoType[listID[activeNumInList]] == RSBL_SERVOTYPE)||(ServoType[listID[activeNumInList]] == ST3025_SERVOTYPE)){
-    st.CalibrationOfs(InputID);
-  }
-}
-
-
-void setMode(byte InputID, byte InputMode){
-  if(InputMode == 0){
-    if((ServoType[listID[activeNumInList]] == 9)||(ServoType[listID[activeNumInList]] == RSBL_SERVOTYPE)||(ServoType[listID[activeNumInList]] == ST3025_SERVOTYPE)){
-      st.unLockEprom(InputID);
-      st.writeWord(InputID, 11, 4095);
-      st.writeByte(InputID, SMS_STS_MODE, InputMode);
-      st.LockEprom(InputID);
-    }
-    else if(ServoType[InputID] == 5){
-      sc.unLockEprom(InputID);
-      sc.writeWord(InputID, SCSCL_MIN_ANGLE_LIMIT_L, 20);
-      sc.writeWord(InputID, SCSCL_MAX_ANGLE_LIMIT_L, 1003);
-      sc.LockEprom(InputID);
-    }
-  }
-
-  else if(InputMode == 3){
-    if((ServoType[listID[activeNumInList]] == 9)||(ServoType[listID[activeNumInList]] == RSBL_SERVOTYPE)||(ServoType[listID[activeNumInList]] == ST3025_SERVOTYPE)){
-      st.unLockEprom(InputID);
-      st.writeByte(InputID, SMS_STS_MODE, InputMode);
-      st.writeWord(InputID, 11, 0);
-      st.LockEprom(InputID);
-    }
-    else if(ServoType[InputID] == 5){
-      sc.unLockEprom(InputID);
-      sc.writeWord(InputID, SCSCL_MIN_ANGLE_LIMIT_L, 0);
-      sc.writeWord(InputID, SCSCL_MAX_ANGLE_LIMIT_L, 0);
-      sc.LockEprom(InputID);
-    }
-  }
-}
-
-
-void setID(byte ID_select, byte ID_set){
-  if(ID_set > MAX_ID){MAX_ID = ID_set;}
-
-  if((ServoType[listID[activeNumInList]] == 9)||(ServoType[listID[activeNumInList]] == RSBL_SERVOTYPE)||(ServoType[listID[activeNumInList]] == ST3025_SERVOTYPE)){
-    st.unLockEprom(ID_select);
-    st.writeByte(ID_select, SMS_STS_ID, ID_set);
-    st.LockEprom(ID_set);
-  }
-  else if(ServoType[ID_select] == 5){
-    sc.unLockEprom(ID_select);
-    sc.writeByte(ID_select, SCSCL_ID, ID_set);
-    sc.LockEprom(ID_set);
-  }
-}
+// 原固件的 setMiddle、setMode、setID 会写舵机 EPROM（中位校准、工作模式、角度限位、ID），已删除。
 
 
 void servoStop(byte servoID){
@@ -171,11 +121,4 @@ void servoTorque(byte servoID, u8 enableCMD){
   else if(ServoType[servoID] == 5){
     sc.EnableTorque(servoID, enableCMD);
   }
-}
-
-void WriteServoPos(u8 ID, s16 Position, u16 Speed, u8 ACC = 0) {
-    st.WritePosEx(ID, Position, Speed, ACC);
-}
-void servoTorqueCtrl(byte servoID, u8 enableCMD){
-  st.EnableTorque(servoID, enableCMD);
 }

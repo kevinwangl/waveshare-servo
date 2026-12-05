@@ -22,12 +22,27 @@ def near(actual, expected, tolerance=3):
     assert abs(actual - expected) < tolerance, f"实际 {actual}°，期望 {expected}°"
 
 
-@pytest.fixture(scope="module")
-def bus():
+def open_bus(mode):
+    if mode == "serial":
+        return Waveshare.open()
+    from waveshare_st3215.bridge import TcpPortHandler
+
+    opened = Waveshare.open(mode="wifi")
+    if not isinstance(opened._port, TcpPortHandler):
+        opened.close()
+        pytest.skip("控制板是旧固件，没有 WiFi 原始包通道")
+    return opened
+
+
+# 新固件下串口和 WiFi 原始包通道功能一样，同一套测试各跑一遍。
+@pytest.fixture(scope="module", params=["serial", "wifi"])
+def bus(request):
     try:
-        opened = Waveshare.open()
+        opened = open_bus(request.param)
+    except pytest.skip.Exception:
+        raise
     except Exception as exc:
-        pytest.skip(f"打不开微雪控制板: {exc}")
+        pytest.skip(f"打不开微雪控制板（{request.param}）: {exc}")
     servo = opened.servo(1)
     try:
         original = servo.read().angle_deg

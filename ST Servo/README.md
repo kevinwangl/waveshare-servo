@@ -1,6 +1,16 @@
 # ServoDriverST 固件：编译与刷写
 
-微雪 Servo Driver with ESP32 的 ST 舵机固件源码，以及两个脚本：
+微雪 Servo Driver with ESP32 的 ST 舵机固件源码，版本 `st-bridge-1`。和微雪原版相比：
+
+- 开机扫描完舵机就打开 USB 串口转发，一直开着；热点 `ESP32_DEV` 照常打开。
+- TCP 8888 端口也原样转发舵机包，SDK 的 WiFi 模式用它。网页 `/api/info` 返回版本和端口。
+- `BUS.h` 用一把锁管舵机总线。回包发回最后发数据的那一路。两路都能连，但同一时间只用一路。
+- 网页命令先拿锁；后台读舵机只在转发空闲 500 ms 以上时进行。
+- USB 串口不再输出调试文字（`DEBUG_SERIAL` 默认 0），也去掉了 USB 上的 JSON 命令。
+- 删除了写 EPROM 的功能：中位校准、舵机模式、电机模式、改 ID，以及网页上的转发开关。
+- 舵机回包超时从 100 ms 改为 10 ms。
+
+Windows 上用 `build.ps1` 和 `flash.ps1`（见第 8 节），macOS 上用下面两个脚本：
 
 - `build.sh`：编译固件，只编译，不碰板子。
 - `flash.sh`：按方案 1 刷写，只把应用固件写到 `0x10000`，保留板子上现有的 bootloader 和分区表。
@@ -161,7 +171,30 @@ otadata 是 `0xe000` 处的 8KB 分区，出厂时由 `boot_app0.bin` 写入，�
 | `串口 ... 正被占用` | 关掉 SDK、串口监视器或 Arduino IDE 后重试 |
 | `找到多个串口` | 把要用的串口作为第一个参数传入 |
 
-## 7. 注意
+## 7. 分区表必须带 MD5
+
+esp32 核心 2.0.17 编出的固件要求分区表里有 MD5 校验项。微雪出厂的 SC 固件分区表没有，只写 `0x10000` 后固件会在开机时报 `No MD5 found in partition table`，然后在 `esp_ota_get_running_partition` 断言失败并不停重启。
+
+处理办法：再把编译产物里的分区表写到 `0x8000`。新旧分区表的 nvs、otadata、app0、app1 位置相同，只有 `0x290000` 之后不同（旧的是 eeprom + spiffs，新的是 spiffs + coredump），固件用不到这两块。
+
+```powershell
+py -3 -m esptool --chip esp32 --port COM3 write-flash 0x8000 "build\ServoDriverST.ino.partitions.bin"
+```
+
+## 8. Windows：build.ps1 和 flash.ps1
+
+依赖：`winget install ArduinoSA.CLI`，`py -3 -m pip install esptool`。`build.ps1` 首次运行会装 esp32 核心 2.0.17 和依赖库，下载约 900 MB，中途断开就重新运行。
+
+```powershell
+.\build.ps1                       # 编译，产物在 .\build\
+.\flash.ps1 -DryRun               # 只打印命令
+.\flash.ps1 -BackupOnly           # 只检查和备份整片 flash
+.\flash.ps1 -Port COM3            # 检查、备份、确认后写 0x10000 并校验
+```
+
+步骤和 `flash.sh` 相同。板上分区表还是旧的时，刷完再按第 7 节写一次分区表。
+
+## 9. 注意
 
 - 原始源码在 `ServoDriverST.ino` 里写死了一个手机热点的 STA 账号和密码，入库前已换成占位符 `YOUR_WIFI_SSID` / `YOUR_WIFI_PASSWORD`。默认是 AP 模式（`DEFAULT_WIFI_MODE 1`），用不到这两项。要用 STA 模式时，只在本地改，不要提交真实密码。
 - 网页上的 Set Middle Position、Set Servo Mode、Set ID 会写舵机的 EPROM，不要随手点。
