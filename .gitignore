@@ -7,7 +7,7 @@ build/
 .pytest_cache/
 
 # 刷写前的 flash 备份
-ST Servo/backups/
+firmware/backups/
 
 # macOS
 .DS_Store

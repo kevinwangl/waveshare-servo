@@ -7,7 +7,7 @@
 已验证的硬件链路：
 
 - 舵机：ST3215，ID 1，型号 777，协议 `sms_sts`
-- 控制板：微雪 Servo Driver with ESP32，刷 `ST Servo/` 编出的 `st-bridge-1` 固件，开机即转发
+- 控制板：微雪 Servo Driver with ESP32，刷 `firmware/` 编出的 `st-bridge-1` 固件，开机即转发
 - 电脑到控制板：USB 串口 115200。打开串口时 DTR、RTS 必须保持低，否则 ESP32 复位并退出转发
 - 控制板到舵机：板内 1000000，应用层不直接使用这个波特率
 - 位置范围：0–4095 步对应 0°–360°

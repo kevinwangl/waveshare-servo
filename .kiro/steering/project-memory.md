@@ -10,7 +10,10 @@ GitHub：`https://github.com/kevinwangl/waveshare-servo`，**公开仓库**。�
 - `waveshare-st3215`：应用 SDK，导入名 `waveshare_st3215`。Windows 本机已 `pip install -e`。未上传 PyPI。
 - `docs/ST3215_SDK方案.md`：应用 SDK 方案。应用入口用全名 `Waveshare`，不用 `WS`。
 - `docs/固件改造方案.md`：`st-bridge-1` 固件改造方案、刷写记录、验证结果和待办。
-- `ST Servo`：控制板固件。`ServoDriverST/` 原是微雪 ST 出厂固件源码，已改成 `st-bridge-1`。`SCServo/` 是飞特 Arduino 库。macOS 用 `build.sh`、`flash.sh`，Windows 用 `build.ps1`、`flash.ps1`，`check_otadata.py` 判断启动分区，用法见 `ST Servo/README.md`。产物在 `ST Servo/build/`，备份在 `ST Servo/backups/`，都被 git 忽略。
+- `hardware/3d/`：`ST3215.step`、`Servo_Driver_with_ESP32.step`，从下载目录的 `ST3215-3D`、`Servo_Driver_with_ESP32_STEP` 复制，内容未改。
+- `STServo_Python/examples/waveshare_board/`：只读诊断脚本 `serial_read.py`、`wifi_read.py`（原 `test_servo.py`、`test_waveshare.py`）。
+- 2026-12-05 整理：`ST Servo/` 改名为 `firmware/`（目录名带空格，shell 里容易出错）。
+- `firmware`：控制板固件。`ServoDriverST/` 原是微雪 ST 出厂固件源码，已改成 `st-bridge-1`。`SCServo/` 是飞特 Arduino 库。macOS 用 `build.sh`、`flash.sh`，Windows 用 `build.ps1`、`flash.ps1`，`check_otadata.py` 判断启动分区，用法见 `firmware/README.md`。产物在 `firmware/build/`，备份在 `firmware/backups/`，都被 git 忽略。
 - 源码里原有的 STA 热点账号密码已换成占位符 `YOUR_WIFI_SSID` / `YOUR_WIFI_PASSWORD`。
 
 ## 硬件
@@ -19,7 +22,7 @@ GitHub：`https://github.com/kevinwangl/waveshare-servo`，**公开仓库**。�
 - 舵机 ST3215，ID 1，型号 777，协议 `sms_sts`，小端。0–4095 步对应 0°–360°。
 - 串口转发：电脑到板子 115200，板子到舵机 1000000。打开串口要把 DTR、RTS 置低，否则 ESP32 复位。
 - 角度限位曾被 SC 大端写坏，已恢复为 0 和 4095。
-- 2026-12-05 已在 Windows 上刷 `st-bridge-1`：写了 `0x10000` 应用和 `0x8000` 分区表，bootloader 未动。刷写前整片备份在 `ST Servo/backups/flash_backup_20261205_162530.bin`（原 SC 固件，SHA256 `37a6d628…a4c904`）。回滚：`py -3 -m esptool --chip esp32 --port COM3 write-flash 0 <备份>`。
+- 2026-12-05 已在 Windows 上刷 `st-bridge-1`：写了 `0x10000` 应用和 `0x8000` 分区表，bootloader 未动。刷写前整片备份在 `firmware/backups/flash_backup_20261205_162530.bin`（原 SC 固件，SHA256 `37a6d628…a4c904`）。回滚：`py -3 -m esptool --chip esp32 --port COM3 write-flash 0 <备份>`。
 - 字节序已修好：串口读 2053 步，网页 `/readSTS` 也显示 2053。
 
 ## 固件 st-bridge-1

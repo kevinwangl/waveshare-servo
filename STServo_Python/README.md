@@ -6,4 +6,4 @@
 py -3 -m pip install -e .
 ```
 
-示例在 `examples/sms_sts` 和 `examples/scscl`。安装本包后运行，不要再改 `sys.path`。
+示例在 `examples/sms_sts` 和 `examples/scscl`。`examples/waveshare_board` 是两个只读脚本，分别通过微雪控制板的串口转发和网页读取舵机状态。安装本包后运行，不要再改 `sys.path`。

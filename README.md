@@ -6,7 +6,8 @@
 - `waveshare-st3215`：应用 SDK，导入名 `waveshare_st3215`，入口 `Waveshare.open()`
 - `docs/ST3215_SDK方案.md`：应用 SDK 方案
 - `docs/固件改造方案.md`：控制板固件 `st-bridge-1` 的改造方案、刷写记录和验证结果
-- `ST Servo`：ESP32 控制板固件源码，以及编译和刷写脚本（macOS 用 `build.sh`、`flash.sh`，Windows 用 `build.ps1`、`flash.ps1`），用法见 `ST Servo/README.md`
+- `firmware`：ESP32 控制板固件 `st-bridge-1` 源码，以及编译和刷写脚本（macOS 用 `build.sh`、`flash.sh`，Windows 用 `build.ps1`、`flash.ps1`），用法见 `firmware/README.md`
+- `hardware`：舵机和控制板的 3D 模型（STEP），说明见 `hardware/README.md`
 
 应用包只引用协议库，不复制 `scservo_sdk`。
 
