@@ -28,7 +28,8 @@ GitHub：`https://github.com/kevinwangl/waveshare-servo`，**公开仓库**。�
 - 后台轮询只在转发空闲 500ms 以上时读舵机。网页 `/cmd` 先拿锁。舵机 `IOTimeOut` 改为 10ms。
 - USB 不输出调试文字（`DEBUG_SERIAL 0`），USB JSON 命令已删。
 - 已删写 EPROM 的功能：网页 cmd 1/9–1/16（设中位、改模式、改 ID、转发开关）。不要加回来。
-- esp32 核心 2.0.17 要求分区表带 MD5。出厂 SC 分区表没有，只写 `0x10000` 会开机断言失败并循环重启（灯一直亮，看不出来），要再写 `0x8000` 分区表。
+- esp32 核心 2.0.17 要求分区表带 MD5。出厂 SC 分区表没有，只写 `0x10000` 会开机断言失败并循环重启（灯一直亮，看不出来），要再写 `0x8000` 分区表。`flash.sh` 和 `flash.ps1` 用 `check_partitions.py` 自动判断，没有 MD5 且布局一致时连分区表一起写。
+- macOS 脚本只在 Windows 的 Git Bash 里做过 `bash -n`、`DRY_RUN=1 ./flash.sh` 和 `./build.sh` 编译验证，还没在 Mac 上真机刷过。`.gitattributes` 让 `.sh` 保持 LF。
 - 编译环境（Windows）：arduino-cli 1.6.0（winget `ArduinoSA.CLI`），核心 `esp32:esp32@2.0.17`（官方索引），esptool 5.7.0（pip，命令用连字符如 `write-flash`）。应用约 820KB，占 62%。核心下载约 900MB，GitHub 下载常断，要重试。
 - 编译环境（macOS arm64）：arduino-cli 用 Arduino IDE 自带的，核心 `esp32:esp32@2.0.17-cn`，esptool 用 `~/.cache/esptool-venv` 里的 4.5.1。
 - macOS 自带 bash 3.2：`set -u` 下空数组要写 `${arr[@]+"${arr[@]}"}`；变量后紧跟中文标点要写 `${VAR}`。
