@@ -8,7 +8,8 @@ GitHub：`https://github.com/kevinwangl/waveshare-servo`，**公开仓库**。�
 
 - `STServo_Python`：协议库，PyPI 名 `stservo-sdk`，导入名 `scservo_sdk`。源码已移出失效的 `stservo-env`，该虚拟环境已删除。`STservo_sdk` 不打包。
 - `waveshare-st3215`：应用 SDK，导入名 `waveshare_st3215`。Windows 本机已 `pip install -e`。未上传 PyPI。
-- `docs/ST3215_SDK方案.md`：方案。应用入口用全名 `Waveshare`，不用 `WS`。
+- `docs/ST3215_SDK方案.md`：应用 SDK 方案。应用入口用全名 `Waveshare`，不用 `WS`。
+- `docs/固件改造方案.md`：`st-bridge-1` 固件改造方案、刷写记录、验证结果和待办。
 - `ST Servo`：控制板固件。`ServoDriverST/` 原是微雪 ST 出厂固件源码，已改成 `st-bridge-1`。`SCServo/` 是飞特 Arduino 库。macOS 用 `build.sh`、`flash.sh`，Windows 用 `build.ps1`、`flash.ps1`，`check_otadata.py` 判断启动分区，用法见 `ST Servo/README.md`。产物在 `ST Servo/build/`，备份在 `ST Servo/backups/`，都被 git 忽略。
 - 源码里原有的 STA 热点账号密码已换成占位符 `YOUR_WIFI_SSID` / `YOUR_WIFI_PASSWORD`。
 
