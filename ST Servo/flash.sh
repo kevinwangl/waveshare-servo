@@ -1,13 +1,17 @@
 #!/usr/bin/env bash
-# 方案 1：只刷应用固件到 0x10000，保留板子上现有的 bootloader 和分区表。
+# 方案 1：刷应用固件到 0x10000，保留板子上现有的 bootloader。
+# 板上分区表没有 MD5 校验项时（微雪出厂 SC 固件就是这样），新固件开机会断言失败，
+# 这时在 nvs、otadata、应用分区位置都不变的前提下，把新分区表一起写到 0x8000。
 # 步骤：检查芯片 -> 核对板上分区表 -> 备份整片 flash -> 确认 -> 写入 -> 校验。
 #
 # 用法：./flash.sh                     自动找 CP210x 串口
 #       ./flash.sh /dev/cu.usbserial-0001
 #       DRY_RUN=1 ./flash.sh           只打印命令，不连板子
+#       BACKUP_ONLY=1 ./flash.sh       只做检查和备份，不写入
 #       YES=1 ./flash.sh               跳过人工确认
 #       BAUD=460800 ./flash.sh         921600 不稳定时降速
 #       APP_BIN=/path/app.bin ./flash.sh
+#       PART_BIN_NEW=/path/partitions.bin ./flash.sh
 #
 # 回滚：esptool.py --chip esp32 --port <PORT> write_flash 0 backups/<备份文件>.bin
 set -euo pipefail
@@ -16,7 +20,11 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "${SCRIPT_DIR}"
 
 APP_BIN="${APP_BIN:-${SCRIPT_DIR}/build/ServoDriverST.ino.bin}"
+PART_BIN_NEW="${PART_BIN_NEW:-${SCRIPT_DIR}/build/ServoDriverST.ino.partitions.bin}"
 APP_OFFSET=0x10000
+PART_OFFSET=0x8000
+BACKUP_ONLY="${BACKUP_ONLY:-0}"
+WRITE_PART=0
 BAUD="${BAUD:-921600}"
 FLASH_SIZE_BYTES=$((4 * 1024 * 1024))
 BACKUP_DIR="${SCRIPT_DIR}/backups"
@@ -53,15 +61,29 @@ if [[ ! -x "${ESPTOOL}" ]]; then
   run python3 -m venv "${VENV}"
   run "${VENV}/bin/pip" install -q "esptool==4.5.1"
 fi
-GEN_PART="${HOME}/Library/Arduino15/packages/esp32/hardware/esp32/2.0.17-cn/tools/gen_esp32part.py"
+# gen_esp32part.py 跟着 esp32 核心安装。build.sh 可能装的是 2.0.17-cn（国内镜像）或 2.0.17（官方）。
+GEN_PART=""
+for core_dir in "${HOME}/Library/Arduino15/packages/esp32/hardware/esp32/2.0.17-cn" \
+                "${HOME}/Library/Arduino15/packages/esp32/hardware/esp32/2.0.17" \
+                "${HOME}/.arduino15/packages/esp32/hardware/esp32/2.0.17"; do
+  if [[ -f "${core_dir}/tools/gen_esp32part.py" ]]; then
+    GEN_PART="${core_dir}/tools/gen_esp32part.py"
+    break
+  fi
+done
 
 # --- 固件文件 ---
-[[ -f "${APP_BIN}" ]] || die "找不到固件 ${APP_BIN}，先运行 ./build.sh"
-APP_SIZE=$(stat -f %z "${APP_BIN}" 2>/dev/null || stat -c %s "${APP_BIN}")
-echo "固件：${APP_BIN}（${APP_SIZE} 字节）"
-if [[ "${DRY_RUN}" != "1" ]]; then
-  run "${ESPTOOL}" --chip esp32 image_info "${APP_BIN}" | grep -q "Validation Hash: .*(valid)" \
-    || die "固件镜像校验失败"
+APP_SIZE=0
+if [[ "${BACKUP_ONLY}" != "1" ]]; then
+  [[ -f "${APP_BIN}" ]] || die "找不到固件 ${APP_BIN}，先运行 ./build.sh"
+  [[ -f "${PART_BIN_NEW}" ]] || die "找不到分区表 ${PART_BIN_NEW}，先运行 ./build.sh"
+  APP_SIZE=$(wc -c < "${APP_BIN}" | tr -d ' ')
+  echo "固件：${APP_BIN}（${APP_SIZE} 字节）"
+  echo "分区表：${PART_BIN_NEW}"
+  if [[ "${DRY_RUN}" != "1" ]]; then
+    run "${ESPTOOL}" --chip esp32 image_info "${APP_BIN}" | grep -q "Validation Hash: .*(valid)" \
+      || die "固件镜像校验失败"
+  fi
 fi
 
 # --- 串口 ---
@@ -118,7 +140,11 @@ if [[ "${DRY_RUN}" == "1" ]]; then
   # 演练时不知道板上的 otadata 位置，按 ST 出厂分区表打印命令。
   run "${ESP[@]}" read_flash 0xe000 0x2000 "${BACKUP_DIR}/otadata_${STAMP}.bin"
   run python3 "${SCRIPT_DIR}/check_otadata.py" "${BACKUP_DIR}/otadata_${STAMP}.bin" 2 0
+  run python3 "${SCRIPT_DIR}/check_partitions.py" "${PART_BIN}" "${PART_BIN_NEW}"
+  # 演练时按出厂 SC 分区表（没有 MD5）打印命令。
+  WRITE_PART=1
 else
+  [[ -n "${GEN_PART}" ]] || die "找不到 gen_esp32part.py，先运行 ./build.sh 安装 esp32 核心"
   PART_CSV="$(run python3 "${GEN_PART}" "${PART_BIN}")"
   echo "${PART_CSV}"
 
@@ -158,6 +184,21 @@ else
   [[ "${BOOT_TARGET}" == "${APP_SUBTYPE}" ]] \
     || die "bootloader 会启动 ${BOOT_TARGET}，不是 ${APP_OFFSET} 处的 ${APP_SUBTYPE}，写入后新固件不会运行，停止"
   echo "bootloader 会启动 ${APP_OFFSET} 处的 ${APP_SUBTYPE}"
+
+  # 板上分区表没有 MD5 时，新固件开机会断言失败，要连新分区表一起写。
+  if [[ "${BACKUP_ONLY}" != "1" ]]; then
+    PART_CHECK="$(run python3 "${SCRIPT_DIR}/check_partitions.py" "${PART_BIN}" "${PART_BIN_NEW}")" \
+      || die "无法比较分区表"
+    echo "${PART_CHECK}"
+    if grep -q "^board_md5=0" <<<"${PART_CHECK}"; then
+      grep -q "^layout_match=1" <<<"${PART_CHECK}" \
+        || die "板上分区表没有 MD5，而且 nvs、otadata 或应用分区的位置和新分区表不同，不能自动处理，停止"
+      WRITE_PART=1
+      echo "板上分区表没有 MD5，会把新分区表一起写到 ${PART_OFFSET}（nvs、otadata、应用分区位置不变）"
+    else
+      echo "板上分区表带 MD5，不改分区表"
+    fi
+  fi
 fi
 
 # --- 3. 备份整片 flash ---
@@ -166,16 +207,29 @@ echo "== 3/5 备份整片 flash =="
 BACKUP="${BACKUP_DIR}/flash_backup_${STAMP}.bin"
 run "${ESP[@]}" read_flash 0 "${FLASH_SIZE_BYTES}" "${BACKUP}"
 if [[ "${DRY_RUN}" != "1" ]]; then
-  BACKUP_SIZE=$(stat -f %z "${BACKUP}" 2>/dev/null || stat -c %s "${BACKUP}")
+  BACKUP_SIZE=$(wc -c < "${BACKUP}" | tr -d ' ')
   [[ "${BACKUP_SIZE}" -eq "${FLASH_SIZE_BYTES}" ]] || die "备份大小 ${BACKUP_SIZE}，不是 ${FLASH_SIZE_BYTES}"
   run shasum -a 256 "${BACKUP}" | tee "${BACKUP}.sha256"
   echo "备份：${BACKUP}"
 fi
+if [[ "${BACKUP_ONLY}" == "1" ]]; then
+  echo
+  echo "只备份，未写入。"
+  exit 0
+fi
 
 # --- 4. 确认 ---
+WRITE_ITEMS=("${APP_OFFSET}" "${APP_BIN}")
+if [[ "${WRITE_PART}" == "1" ]]; then
+  WRITE_ITEMS=("${PART_OFFSET}" "${PART_BIN_NEW}" "${APP_OFFSET}" "${APP_BIN}")
+fi
 echo
 echo "== 4/5 确认 =="
-echo "将把 ${APP_BIN} 写入 ${PORT} 的 ${APP_OFFSET}，bootloader 和分区表不动。"
+if [[ "${WRITE_PART}" == "1" ]]; then
+  echo "将把 ${PART_BIN_NEW} 写入 ${PORT} 的 ${PART_OFFSET}，${APP_BIN} 写入 ${APP_OFFSET}，bootloader 不动。"
+else
+  echo "将把 ${APP_BIN} 写入 ${PORT} 的 ${APP_OFFSET}，bootloader 和分区表不动。"
+fi
 if [[ "${DRY_RUN}" != "1" && "${YES:-0}" != "1" ]]; then
   read -r -p "输入 yes 继续：" answer </dev/tty
   [[ "$answer" == "yes" ]] || die "已取消，未写入"
@@ -184,10 +238,9 @@ fi
 # --- 5. 写入并校验 ---
 echo
 echo "== 5/5 写入并校验 =="
-run "${ESP[@]}" write_flash -z --flash_mode dio --flash_freq 40m --flash_size 4MB \
-  "${APP_OFFSET}" "${APP_BIN}"
+run "${ESP[@]}" write_flash -z --flash_mode dio --flash_freq 40m --flash_size 4MB "${WRITE_ITEMS[@]}"
 run "${ESPTOOL}" --chip esp32 --port "${PORT}" --baud "${BAUD}" --before default_reset --after hard_reset \
-  verify_flash --flash_mode dio --flash_freq 40m --flash_size 4MB "${APP_OFFSET}" "${APP_BIN}"
+  verify_flash --flash_mode dio --flash_freq 40m --flash_size 4MB "${WRITE_ITEMS[@]}"
 
 echo
 if [[ "${DRY_RUN}" == "1" ]]; then echo "演练结束，未连接板子，未写入任何内容。"; exit 0; fi

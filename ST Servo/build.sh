@@ -41,7 +41,10 @@ CONFIG="${ARDUINO_CONFIG:-$HOME/.arduinoIDE/arduino-cli.yaml}"
 CONFIG_ARGS=()
 [[ -f "$CONFIG" ]] && CONFIG_ARGS=(--config-file "$CONFIG")
 
-CORE="esp32:esp32@2.0.17-cn"   # 3.x 的 ESP-NOW 回调签名不兼容，固定 2.0.17
+CORE_CN="esp32:esp32@2.0.17-cn"   # 国内镜像版，需要 arduino-cli.yaml 里配好镜像索引
+CORE_OFFICIAL="esp32:esp32@2.0.17" # 官方版，索引是下面的 INDEX_URL
+INDEX_URL="https://raw.githubusercontent.com/espressif/arduino-esp32/gh-pages/package_esp32_index.json"
+# 3.x 的 ESP-NOW 回调签名不兼容，固定 2.0.17。
 FQBN="esp32:esp32:esp32:FlashMode=dio,FlashFreq=40,PartitionScheme=default"
 
 # 空数组展开写法兼容 macOS 自带的 bash 3.2（set -u 下 "${arr[@]}" 为空会报错）。
@@ -53,14 +56,23 @@ echo "配置文件：${CONFIG_ARGS[1]:-（未使用）}"
 echo "产物目录：$OUT_DIR"
 echo
 
-# 依赖检查：缺什么装什么。
-if ! cli core list | grep -q "^esp32:esp32 *2.0.17-cn"; then
-  echo "安装 $CORE ..."
+# 依赖检查：缺什么装什么。已装 2.0.17-cn 或 2.0.17 任一个就直接用。
+CORES_INSTALLED="$(cli core list)"
+if grep -qE "^esp32:esp32 +2\.0\.17-cn " <<<"${CORES_INSTALLED}"; then
+  echo "esp32 核心：2.0.17-cn（已安装）"
+elif grep -qE "^esp32:esp32 +2\.0\.17 " <<<"${CORES_INSTALLED}"; then
+  echo "esp32 核心：2.0.17（已安装）"
+elif [[ ${#CONFIG_ARGS[@]} -gt 0 ]]; then
+  echo "安装 ${CORE_CN}（使用 ${CONFIG} 里的镜像索引）..."
   cli core update-index
-  cli core install "$CORE"
+  cli core install "${CORE_CN}"
+else
+  echo "安装 ${CORE_OFFICIAL}（官方索引）..."
+  cli core update-index --additional-urls "${INDEX_URL}"
+  cli core install "${CORE_OFFICIAL}" --additional-urls "${INDEX_URL}"
 fi
 LIBS_INSTALLED="$(cli lib list)"
-for lib in "Adafruit SSD1306" "Adafruit NeoPixel" "ArduinoJson@6.21.5"; do
+for lib in "Adafruit SSD1306" "Adafruit NeoPixel"; do
   name="${lib%@*}"
   if ! grep -qF "$name " <<<"$LIBS_INSTALLED"; then
     echo "安装库 $lib ..."

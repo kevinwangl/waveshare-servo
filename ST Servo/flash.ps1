@@ -1,4 +1,6 @@
-﻿# 方案 1：只刷应用固件到 0x10000，保留板子上现有的 bootloader 和分区表。Windows 版，步骤和 flash.sh 相同。
+﻿# 方案 1：刷应用固件到 0x10000，保留板子上现有的 bootloader。Windows 版，步骤和 flash.sh 相同。
+# 板上分区表没有 MD5 校验项时（微雪出厂 SC 固件就是这样），新固件开机会断言失败，
+# 这时在 nvs、otadata、应用分区位置都不变的前提下，把新分区表一起写到 0x8000。
 # 步骤：检查芯片 -> 核对板上分区表和 otadata -> 备份整片 flash -> 确认 -> 写入 -> 校验。
 #
 # 用法：.\flash.ps1                 自动找 CP210x 串口
@@ -13,6 +15,7 @@ param(
     [string]$Port = "",
     [int]$Baud = 921600,
     [string]$AppBin = "",
+    [string]$PartBinNew = "",
     [switch]$DryRun,
     [switch]$BackupOnly,
     [switch]$Yes
@@ -20,6 +23,8 @@ param(
 $ErrorActionPreference = "Stop"
 $ScriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
 if (-not $AppBin) { $AppBin = Join-Path $ScriptDir "build\ServoDriverST.ino.bin" }
+if (-not $PartBinNew) { $PartBinNew = Join-Path $ScriptDir "build\ServoDriverST.ino.partitions.bin" }
+$WritePart = $false
 Set-Location $ScriptDir
 
 $AppOffset = 0x10000
@@ -76,6 +81,8 @@ try {
     # --- 固件文件 ---
     if (-not $BackupOnly) {
         if (-not (Test-Path $AppBin)) { Die "找不到固件 $AppBin，先运行 .\build.ps1" }
+        if (-not (Test-Path $PartBinNew)) { Die "找不到分区表 $PartBinNew，先运行 .\build.ps1" }
+        Write-Host "分区表：$PartBinNew"
         $AppSize = (Get-Item $AppBin).Length
         Write-Host "固件：$AppBin（$AppSize 字节）"
         if (-not $DryRun) {
@@ -148,6 +155,19 @@ try {
             Die "bootloader 会启动 $bootTarget，不是 0x10000 处的 $($app.SubType)，写入后新固件不会运行，停止"
         }
         Write-Host "bootloader 会启动 0x10000 处的 $($app.SubType)"
+
+        # 板上分区表没有 MD5 时，新固件开机会断言失败，要连新分区表一起写。
+        if (-not $BackupOnly) {
+            $partCheck = Run @((Join-Path $ScriptDir "check_partitions.py"), $PartBin, $PartBinNew)
+            if ($partCheck -match "board_md5=0") {
+                if ($partCheck -notmatch "layout_match=1") {
+                    Die "板上分区表没有 MD5，而且 nvs、otadata 或应用分区的位置和新分区表不同，不能自动处理，停止"
+                }
+                $WritePart = $true
+                Write-Host "板上分区表没有 MD5，会把新分区表一起写到 0x8000（nvs、otadata、应用分区位置不变）"
+            }
+            else { Write-Host "板上分区表带 MD5，不改分区表" }
+        }
     }
 
     # --- 3. 备份整片 flash ---
@@ -169,7 +189,13 @@ try {
 
     # --- 4. 确认 ---
     Write-Host "`n== 4/5 确认 =="
-    Write-Host "将把 $AppBin 写入 $Port 的 0x10000，bootloader 和分区表不动。"
+    $writeItems = @("0x10000", $AppBin)
+    if ($DryRun) { $WritePart = $true }  # 演练时按出厂 SC 分区表（没有 MD5）打印命令
+    if ($WritePart) {
+        $writeItems = @("0x8000", $PartBinNew, "0x10000", $AppBin)
+        Write-Host "将把 $PartBinNew 写入 $Port 的 0x8000，$AppBin 写入 0x10000，bootloader 不动。"
+    }
+    else { Write-Host "将把 $AppBin 写入 $Port 的 0x10000，bootloader 和分区表不动。" }
     if (-not $DryRun -and -not $Yes) {
         $answer = Read-Host "输入 yes 继续"
         if ($answer -ne "yes") { Die "已取消，未写入" }
@@ -177,9 +203,9 @@ try {
 
     # --- 5. 写入并校验 ---
     Write-Host "`n== 5/5 写入并校验 =="
-    Run ($Esp + @("write-flash", "-z", "--flash-mode", "dio", "--flash-freq", "40m", "--flash-size", "4MB", "0x10000", $AppBin)) | Out-Null
+    Run ($Esp + @("write-flash", "-z", "--flash-mode", "dio", "--flash-freq", "40m", "--flash-size", "4MB") + $writeItems) | Out-Null
     $Verify = @("-m", "esptool", "--chip", "esp32", "--port", $Port, "--baud", "$Baud", "--before", "default-reset", "--after", "hard-reset")
-    Run ($Verify + @("verify-flash", "--flash-mode", "dio", "--flash-freq", "40m", "--flash-size", "4MB", "0x10000", $AppBin)) | Out-Null
+    Run ($Verify + @("verify-flash", "--flash-mode", "dio", "--flash-freq", "40m", "--flash-size", "4MB") + $writeItems) | Out-Null
 
     if ($DryRun) { Write-Host "`n演练结束，未连接板子，未写入任何内容。"; return }
     Write-Host "`n完成。板子已复位。"

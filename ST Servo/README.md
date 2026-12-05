@@ -13,7 +13,7 @@
 Windows 上用 `build.ps1` 和 `flash.ps1`（见第 8 节），macOS 上用下面两个脚本：
 
 - `build.sh`：编译固件，只编译，不碰板子。
-- `flash.sh`：按方案 1 刷写，只把应用固件写到 `0x10000`，保留板子上现有的 bootloader 和分区表。
+- `flash.sh`：按方案 1 刷写，把应用固件写到 `0x10000`，保留板子上现有的 bootloader。板上分区表没有 MD5 时，连新分区表一起写到 `0x8000`，见第 7 节。
 
 ```
 ST Servo/
@@ -22,6 +22,7 @@ ST Servo/
 ├── build.sh         编译脚本
 ├── flash.sh         刷写脚本
 ├── check_otadata.py flash.sh 用来判断 bootloader 会启动哪个应用分区
+├── check_partitions.py flash.sh 用来判断板上分区表有没有 MD5、布局是否一致
 ├── build/           编译产物和日志（git 忽略）
 └── backups/         刷写前的 flash 备份（git 忽略）
 ```
@@ -38,8 +39,8 @@ ST Servo/
 
 下面这些首次运行时会自动安装，已经装好的会跳过：
 
-- ESP32 核心 `esp32:esp32@2.0.17-cn`。必须用 2.x，因为源码里的 ESP-NOW 回调写法在 3.x 下编不过。
-- 依赖库：Adafruit SSD1306、Adafruit NeoPixel、ArduinoJson 6.21.5。安装 SSD1306 时会顺带装上 Adafruit GFX 和 BusIO。
+- ESP32 核心 2.0.17。已装 `2.0.17-cn` 或 `2.0.17` 任一个就直接用；都没装时，有 `arduino-cli.yaml` 就装国内镜像的 `2.0.17-cn`，没有就从官方索引装 `2.0.17`。必须用 2.x，因为源码里的 ESP-NOW 回调写法在 3.x 下编不过。
+- 依赖库：Adafruit SSD1306、Adafruit NeoPixel。安装 SSD1306 时会顺带装上 Adafruit GFX 和 BusIO。
 - esptool 4.5.1，装在 `~/.cache/esptool-venv`。核心自带的 esptool 是 x86_64 程序，没有 Rosetta 的 Apple Silicon 机器运行不了，所以改用 Python 版。
 
 ## 2. 编译：build.sh
@@ -76,7 +77,7 @@ Sketch uses 829105 bytes (63%) of program storage space. Maximum is 1310720 byte
 |---|---|---|
 | `ServoDriverST.ino.bin` | 应用固件 | `0x10000` |
 | `ServoDriverST.ino.bootloader.bin` | 二级引导程序 | `0x1000`（方案 1 不刷） |
-| `ServoDriverST.ino.partitions.bin` | 分区表 | `0x8000`（方案 1 不刷） |
+| `ServoDriverST.ino.partitions.bin` | 分区表 | `0x8000`（板上分区表没有 MD5 时才刷） |
 | `ServoDriverST.ino.elf` | 带调试符号的程序，用来解析崩溃调用栈 | 不刷 |
 | `ServoDriverST.ino.map` | 链接映射 | 不刷 |
 | `build.log` | 本次编译的完整日志 | — |
@@ -126,7 +127,9 @@ otadata 是 `0xe000` 处的 8KB 分区，出厂时由 `boot_app0.bin` 写入，�
 
 | 变量 | 默认值 | 作用 |
 |---|---|---|
-| `DRY_RUN=1` | 关 | 只打印命令，不连板子 |
+| `DRY_RUN=1` | 关 | 只打印命令，不连板子。演练按出厂分区表（没有 MD5）打印写入命令 |
+| `BACKUP_ONLY=1` | 关 | 只做检查和备份，不写入 |
+| `PART_BIN_NEW` | `./build/ServoDriverST.ino.partitions.bin` | 指定新分区表 |
 | `YES=1` | 关 | 跳过 `yes` 确认 |
 | `BAUD` | `921600` | 串口波特率。不稳定时改成 `460800` 或 `115200` |
 | `PORT` | 自动查找 | 指定串口，作用和第一个参数相同 |
@@ -175,7 +178,13 @@ otadata 是 `0xe000` 处的 8KB 分区，出厂时由 `boot_app0.bin` 写入，�
 
 esp32 核心 2.0.17 编出的固件要求分区表里有 MD5 校验项。微雪出厂的 SC 固件分区表没有，只写 `0x10000` 后固件会在开机时报 `No MD5 found in partition table`，然后在 `esp_ota_get_running_partition` 断言失败并不停重启。
 
-处理办法：再把编译产物里的分区表写到 `0x8000`。新旧分区表的 nvs、otadata、app0、app1 位置相同，只有 `0x290000` 之后不同（旧的是 eeprom + spiffs，新的是 spiffs + coredump），固件用不到这两块。
+`flash.sh` 和 `flash.ps1` 在第 2 步用 `check_partitions.py` 比较板上分区表和新分区表：
+
+- 板上有 MD5：只写 `0x10000`。
+- 板上没有 MD5，且 nvs、otadata、所有应用分区的位置和大小都一致：把新分区表一起写到 `0x8000`，确认提示里会写明。
+- 板上没有 MD5，且布局不一致：停止，不写入。
+
+手动处理时，把编译产物里的分区表写到 `0x8000`。新旧分区表的 nvs、otadata、app0、app1 位置相同，只有 `0x290000` 之后不同（旧的是 eeprom + spiffs，新的是 spiffs + coredump），固件用不到这两块。
 
 ```powershell
 py -3 -m esptool --chip esp32 --port COM3 write-flash 0x8000 "build\ServoDriverST.ino.partitions.bin"
@@ -192,10 +201,10 @@ py -3 -m esptool --chip esp32 --port COM3 write-flash 0x8000 "build\ServoDriverS
 .\flash.ps1 -Port COM3            # 检查、备份、确认后写 0x10000 并校验
 ```
 
-步骤和 `flash.sh` 相同。板上分区表还是旧的时，刷完再按第 7 节写一次分区表。
+步骤和 `flash.sh` 相同，也会在板上分区表没有 MD5 时自动连分区表一起写。
 
 ## 9. 注意
 
 - 原始源码在 `ServoDriverST.ino` 里写死了一个手机热点的 STA 账号和密码，入库前已换成占位符 `YOUR_WIFI_SSID` / `YOUR_WIFI_PASSWORD`。默认是 AP 模式（`DEFAULT_WIFI_MODE 1`），用不到这两项。要用 STA 模式时，只在本地改，不要提交真实密码。
 - 网页上的 Set Middle Position、Set Servo Mode、Set ID 会写舵机的 EPROM，不要随手点。
-- 方案 1 不改分区表。要完整刷 bootloader 和分区表（方案 2）需要另外评估，本脚本不支持。
+- 方案 1 不改 bootloader，只在必要时改分区表。要完整刷 bootloader（方案 2）需要另外评估，本脚本不支持。
