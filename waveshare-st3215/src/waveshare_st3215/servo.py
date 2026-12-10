@@ -13,6 +13,7 @@ from waveshare_st3215.protocol import (
     ServoError,
     check,
 )
+from waveshare_st3215.locking import LockedDriver
 from waveshare_st3215.transport import connect, find_port, wait_until_ready
 from waveshare_st3215.units import (
     angle_to_steps,
@@ -25,6 +26,12 @@ from waveshare_st3215.units import (
 
 DEFAULT_ACC = 50
 ACTION_SETTLE_S = 0.02
+
+# 回读值的合理范围。超出就说明回包错位或损坏，不是真实数据，按错误处理。
+SANE_VOLTAGE_V = (5.0, 15.0)
+SANE_TEMPERATURE_C = (-20, 100)
+SANE_ANGLE_DEG = (0.0, 360.0)
+SANE_SPEED_DPS = (-1000.0, 1000.0)
 
 
 @dataclass
@@ -78,7 +85,7 @@ class Servo:
         check(self._driver, result, error)
         torque, result, error = self._driver.read1ByteTxRx(self.id, TORQUE_ENABLE)
         check(self._driver, result, error)
-        return ServoState(
+        state = ServoState(
             angle_deg=steps_to_angle(position),
             speed_dps=steps_to_speed(speed),
             load=_signed(self._driver, load),
@@ -88,6 +95,19 @@ class Servo:
             moving=bool(moving),
             torque=bool(torque),
         )
+        self._check_sane(state)
+        return state
+
+    def _check_sane(self, state):
+        ranges = (
+            ("角度", state.angle_deg, SANE_ANGLE_DEG),
+            ("速度", state.speed_dps, SANE_SPEED_DPS),
+            ("电压", state.voltage, SANE_VOLTAGE_V),
+            ("温度", state.temperature, SANE_TEMPERATURE_C),
+        )
+        for name, value, (low, high) in ranges:
+            if not low <= value <= high:
+                raise ServoError(f"舵机 {self.id} 回读的{name} {value} 超出合理范围 {low} 到 {high}，回包可能错位或损坏")
 
     def torque(self, enabled):
         result, error = self._driver.write1ByteTxRx(self.id, TORQUE_ENABLE, 1 if enabled else 0)
@@ -142,8 +162,10 @@ def sync_move(driver, targets, speed):
 
 
 class Waveshare:
+    """一个到控制板的连接。多个线程可以共用，每次通信由一把锁串行化。"""
+
     def __init__(self, driver, port):
-        self._driver = driver
+        self._driver = LockedDriver(driver)
         self._port = port
 
     @classmethod
@@ -186,7 +208,8 @@ class Waveshare:
         time.sleep(ACTION_SETTLE_S)
 
     def sync_move(self, targets, speed):
-        sync_move(self._driver, targets, speed)
+        with self._driver.lock:
+            sync_move(self._driver, targets, speed)
 
     def close(self):
         if self._port is not None:
