@@ -9,7 +9,7 @@ GitHub：`https://github.com/kevinwangl/waveshare-servo`，**公开仓库**。�
 - `STServo_Python`：协议库，PyPI 名和导入名都是 `waveshare-st3215-protocol` / `waveshare_st3215_protocol`（0.1.0 的导入名是 `scservo_sdk`，0.2.0 起改成一致）。源码已移出失效的 `stservo-env`，该虚拟环境已删除。`STservo_sdk` 不打包。
 - `waveshare-st3215`：应用 SDK，导入名 `waveshare_st3215`。Windows 本机已 `pip install -e`。已上传 PyPI，见下。
 - `docs/使用说明.md`：连接、刷固件、局域网配置、Python 用法、常见问题。
-- `waveshare-st3215/docs/集成指南.md`：SDK 集成说明（安装、接口、单位、并发、错误、限制）。`waveshare-st3215/examples/` 有 4 个示例。2026-12-10 已上传 PyPI：`waveshare-st3215` 0.1.0 和协议库 `waveshare-st3215-protocol` 0.1.0；导入名改一致后代码版本是 0.2.0，待上传（原名 `stservo-sdk` 已改名，因为容易被当成飞特官方包），MIT，作者 kevinwangl。`pip install waveshare-st3215` 会带上协议库。协议库源自飞特官方 FTServo_Python（MIT，Copyright 2024 ftservo），LICENSE 保留了原版权行。0.2.0 起导入名不再和官方 `ftservo-python-sdk` 的 `scservo_sdk` 冲突，可共存。重发要改版本号，同一版本不能重传。上传用的 PyPI token 是用户在对话里贴出的，已暴露，必须在 PyPI 上作废；不要把 token 写进文件。仓库根目录没有 LICENSE（固件和 3D 模型的许可不明），只有两个包各自带 LICENSE。
+- `waveshare-st3215/docs/集成指南.md`：SDK 集成说明（安装、接口、单位、并发、错误、限制）。`waveshare-st3215/examples/` 有 4 个示例。2026-12-10 已上传 PyPI：`waveshare-st3215` 0.1.0 和协议库 `waveshare-st3215-protocol` 0.1.0；0.2.0 也已上传（导入名改为一致，修复打开串口复位）（原名 `stservo-sdk` 已改名，因为容易被当成飞特官方包），MIT，作者 kevinwangl。`pip install waveshare-st3215` 会带上协议库。协议库源自飞特官方 FTServo_Python（MIT，Copyright 2024 ftservo），LICENSE 保留了原版权行。0.2.0 起导入名不再和官方 `ftservo-python-sdk` 的 `scservo_sdk` 冲突，可共存。重发要改版本号，同一版本不能重传。上传用的 PyPI token 是用户在对话里贴出的，已暴露，必须在 PyPI 上作废；不要把 token 写进文件。仓库根目录没有 LICENSE（固件和 3D 模型的许可不明），只有两个包各自带 LICENSE。
 - `docs/ST3215_SDK方案.md`：应用 SDK 方案（设计记录，现状以使用说明为准）。应用入口用全名 `Waveshare`，不用 `WS`。
 - `docs/固件改造方案.md`：`st-bridge-1` 固件改造方案、刷写记录、验证结果和待办。
 - `hardware/3d/`：`ST3215.step`、`Servo_Driver_with_ESP32.step`，从下载目录的 `ST3215-3D`、`Servo_Driver_with_ESP32_STEP` 复制，内容未改。
