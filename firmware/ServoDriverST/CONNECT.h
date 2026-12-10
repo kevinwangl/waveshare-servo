@@ -9,6 +9,12 @@
 // Create AsyncWebServer object on port 80
 WebServer server(80);
 
+// 局域网连接的诊断计数，/api/info 返回，用来排查掉线。
+volatile uint32_t STA_DISCONNECTS = 0;
+volatile uint8_t  STA_LAST_REASON = 0;
+uint32_t lastReconnectMs = 0;
+#define RECONNECT_INTERVAL_MS 10000
+
 
 // select the ID of active servo.
 void activeID(int cmdInput){
@@ -233,6 +239,12 @@ void webCtrlServer(){
     info += ",\"bridge_port\":" + String(BRIDGE_TCP_PORT);
     info += ",\"mdns\":\"" MDNS_HOSTNAME ".local\"";
     info += ",\"sta_connected\":" + String(WiFi.status() == WL_CONNECTED ? "true" : "false");
+    info += ",\"sta_disconnects\":" + String((uint32_t)STA_DISCONNECTS);
+    info += ",\"sta_last_reason\":" + String((uint32_t)STA_LAST_REASON);
+    info += ",\"rssi\":" + String(WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0);
+    info += ",\"uptime_s\":" + String((uint32_t)(millis() / 1000));
+    info += ",\"free_heap\":" + String((uint32_t)ESP.getFreeHeap());
+    info += ",\"min_free_heap\":" + String((uint32_t)ESP.getMinFreeHeap());
     info += ",\"byte_order\":\"little\",\"serial_forwarding\":true}";
     server.send(200, "application/json", info);
   });
@@ -275,12 +287,19 @@ bool STA_ENABLED = false;
 bool MDNS_RUNNING = false;
 
 
+void onStaDisconnected(arduino_event_id_t event, arduino_event_info_t info){
+  STA_DISCONNECTS++;
+  STA_LAST_REASON = info.wifi_sta_disconnected.reason;
+}
+
+
 void setSTA(){
   STA_ENABLED = (strlen(STA_SSID) > 0);
   if(!STA_ENABLED){return;}
   WIFI_MODE = 3;
   WiFi.setHostname(MDNS_HOSTNAME);
   WiFi.setAutoReconnect(true);
+  WiFi.onEvent(onStaDisconnected, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
   WiFi.begin(STA_SSID, STA_PWD);
 }
 
@@ -304,9 +323,15 @@ void getWifiStatus(){
     startMDNS();
   }
   else{
-    // 断线后由 setAutoReconnect 重连；屏幕上显示热点地址。
+    // 断线后除了 setAutoReconnect，每隔 RECONNECT_INTERVAL_MS 主动重连一次，
+    // 因为实测掉线后只靠自动重连恢复不了。屏幕上显示热点地址。
     WIFI_MODE = 3;
     IP_ADDRESS = WiFi.softAPIP();
+    if(millis() - lastReconnectMs >= RECONNECT_INTERVAL_MS){
+      lastReconnectMs = millis();
+      WiFi.disconnect(false);
+      WiFi.begin(STA_SSID, STA_PWD);
+    }
     if(MDNS_RUNNING){
       MDNS.end();
       MDNS_RUNNING = false;
@@ -320,6 +345,8 @@ void wifiInit(){
   WIFI_MODE = DEFAULT_WIFI_MODE;
   setAP();
   setSTA();
+  // 关闭 WiFi 省电模式。默认的 modem sleep 会让局域网里的回包延迟到 100 到 200 ms。
+  WiFi.setSleep(false);
 }
 
 
