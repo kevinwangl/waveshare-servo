@@ -55,6 +55,14 @@ GitHub：`https://github.com/kevinwangl/waveshare-servo`，**公开仓库**。�
 - 待处理：`sync_move` 忽略每个舵机的 `zero_deg`、`invert`；负载按 BIT15 取符号，文档说方向位是 BIT10，待真机确认；缺状态字节（0x41）解析、RESET（0x0A）、SYNC READ（0x82）。
 - 待决定：`.kiro/steering` 是否继续公开；`firmware/SCServo/examples/` 是否保留；固件里没用的 ESP-NOW 主从功能；旧固件兼容代码（`wifi.py` 的 `WifiDriver`、`test_hardware_wifi.py`）；WiFi 硬件测试写死 `192.168.4.1`，局域网下跑不了。
 
+## 稳定性测试（2026-12-10）
+
+- 方案在 `docs/测试方案.md`。`pytest -m stability` 才运行稳定性用例（默认不跑），让舵机运动的要加 `--confirm-motion`。WiFi 地址用 `WAVESHARE_HOST=st-bridge.local`，只测一种连接用 `WAVESHARE_MODES=serial|wifi`。报告存 `waveshare-st3215/reports/`（git 忽略）。
+- 根因和修复：WiFi 省电模式让局域网延迟高（固件 `WiFi.setSleep(false)`）；回包没有序号，超时后晚到的回包会被下一个请求当成自己的，读到垃圾角度（SDK 超时后进入 0.6 s 静默期丢弃数据，WiFi 超时重发一次，`read()` 检查数值范围）；板子掉线后不重连（固件每 10 s 主动重连）。`Waveshare` 加了线程锁。
+- `servo.ping()` 是两次总线往返；WiFi 单次往返中位数约 15 ms。macOS 上 `curl` 访问 `st-bridge.local` 会因 AAAA 查询等 5 秒，要用 `-m 10` 或直接用 IP。
+- `/api/info` 新增 `sta_disconnects`、`sta_last_reason`、`rssi`、`uptime_s`、`free_heap`、`min_free_heap`，可用来发现掉线、意外重启和内存泄漏。
+- 固件 TCP 8888 只保留一个客户端，新连接顶替旧连接。
+
 ## 测试
 
 Windows 在 `waveshare-servo` 下执行 `py -3 -m pytest waveshare-st3215`，macOS 用 `.venv/bin/python -m pytest waveshare-st3215`（系统 Python 没有 pytest 和 pyserial）。Windows 最近一次完整跑（电脑连着 `ESP32_DEV`）：54 项通过，3 项跳过（旧固件网页点动测试）。macOS 2026-12-10：46 项通过，13 项跳过（WiFi 硬件测试，Mac 没连热点），串口硬件测试 10 项全过。`test_hardware.py` 串口和 WiFi 各跑一遍，结束时舵机回到本轮开始的角度。舵机停放位置用 180°。
