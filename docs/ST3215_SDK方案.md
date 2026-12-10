@@ -75,7 +75,7 @@ waveshare-st3215/
 
 ```
 STServo_Python/
-  pyproject.toml           # 包名 stservo-sdk，导入名仍是 scservo_sdk
+  pyproject.toml           # 包名 waveshare-st3215-protocol，导入名仍是 scservo_sdk
   requirements.txt         # pyserial
   README.md
   scservo_sdk/             # 从 stservo-env/scservo_sdk 移出
@@ -84,7 +84,7 @@ STServo_Python/
     scscl/                 # 从 stservo-env/scscl 移出
 ```
 
-`stservo-env` 删除。本机需要虚拟环境时在 `STServo_Python/.venv` 重建，并且不提交。示例改为安装 `stservo-sdk` 后运行，去掉 `sys.path.append("..")`。
+`stservo-env` 删除。本机需要虚拟环境时在 `STServo_Python/.venv` 重建，并且不提交。示例改为安装 `waveshare-st3215-protocol` 后运行，去掉 `sys.path.append("..")`。
 
 ## 4. 应用接口
 
@@ -234,7 +234,7 @@ py -3 -m pytest -m "not hardware"
 
 `STServo_Python` 先成为可安装包：
 
-- PyPI 名称：`stservo-sdk`
+- PyPI 名称：`waveshare-st3215-protocol`
 - 导入名：`scservo_sdk`，和现在的示例一致
 - 依赖：`pyserial`
 - 版本：`0.1.0`
@@ -243,7 +243,7 @@ py -3 -m pytest -m "not hardware"
 
 - PyPI 名称：`waveshare-st3215`
 - 导入名：`waveshare_st3215`
-- 依赖：`pyserial`、`stservo-sdk`
+- 依赖：`pyserial`、`waveshare-st3215-protocol`
 - 版本：`0.1.0`
 - 描述：通过微雪 Servo Driver with ESP32 按角度和转速控制 ST3215
 
@@ -254,7 +254,7 @@ py -3 -m pip install -e STServo_Python
 py -3 -m pip install -e waveshare-st3215
 ```
 
-发布时不能写死本机路径。先发 `stservo-sdk`，再发 `waveshare-st3215`，这样 PyPI 上的依赖关系才成立。顺序都是 TestPyPI 验证 `from waveshare_st3215 import Waveshare`，然后再发 PyPI。
+发布时不能写死本机路径。先发 `waveshare-st3215-protocol`，再发 `waveshare-st3215`，这样 PyPI 上的依赖关系才成立。顺序都是 TestPyPI 验证 `from waveshare_st3215 import Waveshare`，然后再发 PyPI。
 
 ```powershell
 py -3 -m pip install build twine
@@ -267,13 +267,13 @@ py -3 -m twine upload dist/*
 
 ## 10. 实现顺序
 
-1. 整理 `STServo_Python` 目录，并把 `scservo_sdk` 做成 `stservo-sdk` 包
+1. 整理 `STServo_Python` 目录，并把 `scservo_sdk` 做成 `waveshare-st3215-protocol` 包
 2. 在上一级建立 `waveshare-st3215`：`units.py` 和 `test_units.py`
 3. `protocol.py`、`servo.py` 和 `test_servo_api.py`
 4. `transport.py`、`Waveshare.open()` 和 `test_transport.py`
 5. `test_hardware.py`，在当前 Windows 上用已连接的 COM3 跑通
 6. 两个包分别打包。用安装后的 `waveshare_st3215` 再跑一次测试
-7. 先发 `stservo-sdk`，再发 `waveshare-st3215`
+7. 先发 `waveshare-st3215-protocol`，再发 `waveshare-st3215`
 
 ## 11. 不做的事
 

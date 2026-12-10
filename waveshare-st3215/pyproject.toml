@@ -1,5 +1,5 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
@@ -8,7 +8,21 @@ version = "0.1.0"
 description = "Control an ST3215 through the Waveshare Servo Driver with ESP32 using angle and speed"
 readme = "README.md"
 requires-python = ">=3.9"
-dependencies = ["pyserial>=3.5", "stservo-sdk"]
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "kevinwangl" }]
+keywords = ["waveshare", "st3215", "feetech", "servo", "esp32"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: System :: Hardware :: Hardware Drivers",
+]
+dependencies = ["pyserial>=3.5", "waveshare-st3215-protocol>=0.1.0"]
+
+[project.urls]
+Homepage = "https://github.com/kevinwangl/waveshare-servo"
+Source = "https://github.com/kevinwangl/waveshare-servo/tree/main/waveshare-st3215"
+Issues = "https://github.com/kevinwangl/waveshare-servo/issues"
 
 [project.optional-dependencies]
 dev = ["pytest"]
