@@ -1,6 +1,7 @@
 // https://randomnerdtutorials.com/esp32-useful-wi-fi-functions-arduino/
 #include <esp_now.h>
 #include <WiFi.h>
+#include <ESPmDNS.h>
 #include <WebServer.h>
 #include "WEBPAGE.h"
 
@@ -230,6 +231,8 @@ void webCtrlServer(){
   server.on("/api/info", [](){
     String info = "{\"firmware\":\"ServoDriverST\",\"version\":\"" FW_VERSION "\"";
     info += ",\"bridge_port\":" + String(BRIDGE_TCP_PORT);
+    info += ",\"mdns\":\"" MDNS_HOSTNAME ".local\"";
+    info += ",\"sta_connected\":" + String(WiFi.status() == WL_CONNECTED ? "true" : "false");
     info += ",\"byte_order\":\"little\",\"serial_forwarding\":true}";
     server.send(200, "application/json", info);
   });
@@ -268,22 +271,46 @@ void setAP(){
 }
 
 
+bool STA_ENABLED = false;
+bool MDNS_RUNNING = false;
+
+
 void setSTA(){
+  STA_ENABLED = (strlen(STA_SSID) > 0);
+  if(!STA_ENABLED){return;}
   WIFI_MODE = 3;
+  WiFi.setHostname(MDNS_HOSTNAME);
+  WiFi.setAutoReconnect(true);
   WiFi.begin(STA_SSID, STA_PWD);
 }
 
 
+void startMDNS(){
+  if(MDNS_RUNNING){return;}
+  if(MDNS.begin(MDNS_HOSTNAME)){
+    MDNS.addService("http", "tcp", 80);
+    MDNS.addService("stbridge", "tcp", BRIDGE_TCP_PORT);
+    MDNS_RUNNING = true;
+  }
+}
+
+
 void getWifiStatus(){
+  if(!STA_ENABLED){return;}
   if(WiFi.status() == WL_CONNECTED){
     WIFI_MODE = 2;
     getIP();
     WIFI_RSSI = WiFi.RSSI();
+    startMDNS();
   }
-  else if(WiFi.status() == WL_CONNECTION_LOST && DEFAULT_WIFI_MODE == 2){
+  else{
+    // 断线后由 setAutoReconnect 重连；屏幕上显示热点地址。
     WIFI_MODE = 3;
-    // WiFi.disconnect();
-    WiFi.reconnect();
+    IP_ADDRESS = WiFi.softAPIP();
+    if(MDNS_RUNNING){
+      MDNS.end();
+      MDNS_RUNNING = false;
+    }
   }
 }
 
@@ -291,8 +318,8 @@ void getWifiStatus(){
 void wifiInit(){
   DEV_ROLE  = DEFAULT_ROLE;
   WIFI_MODE = DEFAULT_WIFI_MODE;
-  if(WIFI_MODE == 1){setAP();}
-  else if(WIFI_MODE == 2){setSTA();}
+  setAP();
+  setSTA();
 }
 
 

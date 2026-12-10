@@ -3,10 +3,21 @@ const char* AP_SSID = "ESP32_DEV";
 const char* AP_PWD  = "12345678";
 
 // WIFI_STA settings.
-// 原始源码里是某个手机热点的账号密码，提交前已替换为占位符。
-// DEFAULT_WIFI_MODE 为 1（AP）时不使用这两项。
-const char* STA_SSID = "YOUR_WIFI_SSID";
-const char* STA_PWD  = "YOUR_WIFI_PASSWORD";
+// 局域网 WiFi 账号密码放在 wifi_config.h（被 git 忽略），模板见 wifi_config.example.h。
+// 没有这个文件，或 STA_SSID 为空，就只开热点。
+#if __has_include("wifi_config.h")
+#include "wifi_config.h"
+#endif
+#ifndef STA_SSID
+#define STA_SSID ""
+#endif
+#ifndef STA_PWD
+#define STA_PWD ""
+#endif
+// 局域网里的 mDNS 名字，电脑用 st-bridge.local 访问。
+#ifndef MDNS_HOSTNAME
+#define MDNS_HOSTNAME "st-bridge"
+#endif
 
 // the MAC address of the device you want to ctrl.
 uint8_t broadcastAddress[] = {0x94, 0xB5, 0x55, 0x21, 0x3E, 0xBC};
@@ -30,9 +41,8 @@ struct_message myData;
 #define DEFAULT_ROLE 0
 
 
-// set the default wifi mode here.
-// 1 as [AP] mode, it will not connect other wifi.
-// 2 as [STA] mode, it will connect to know wifi.
+// 热点一直开着。wifi_config.h 里配了 STA_SSID 时，同时连局域网 WiFi（AP+STA）。
+// WIFI_MODE：1 只有热点，2 已连上局域网，3 正在连接局域网。
 #define DEFAULT_WIFI_MODE 1
 
 // the uart used to control servos.

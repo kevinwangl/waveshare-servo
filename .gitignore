@@ -9,5 +9,8 @@ build/
 # 刷写前的 flash 备份
 firmware/backups/
 
+# 局域网 WiFi 账号密码
+firmware/ServoDriverST/wifi_config.h
+
 # macOS
 .DS_Store

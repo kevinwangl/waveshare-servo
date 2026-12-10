@@ -3,6 +3,7 @@
 微雪 Servo Driver with ESP32 的 ST 舵机固件源码，版本 `st-bridge-1`。和微雪原版相比：
 
 - 开机扫描完舵机就打开 USB 串口转发，一直开着；热点 `ESP32_DEV` 照常打开。
+- 热点一直开着。`ServoDriverST/wifi_config.h`（git 忽略，模板见 `wifi_config.example.h`）里配了 `STA_SSID` 时，同时连局域网 WiFi，并注册 mDNS 名字 `st-bridge.local`（只支持 2.4GHz）。没有这个文件就只开热点。
 - TCP 8888 端口也原样转发舵机包，SDK 的 WiFi 模式用它。网页 `/api/info` 返回版本和端口。
 - `BUS.h` 用一把锁管舵机总线。回包发回最后发数据的那一路。两路都能连，但同一时间只用一路。
 - 网页命令先拿锁；后台读舵机只在转发空闲 500 ms 以上时进行。
