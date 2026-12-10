@@ -153,7 +153,7 @@ def test_wifi_open_uses_tcp_when_firmware_reports_bridge(fake, monkeypatch):
 def test_wifi_open_falls_back_to_jog_driver_on_old_firmware(monkeypatch):
     monkeypatch.setattr(bridge, "board_info", lambda host: None)
     bus = Waveshare.open(mode="wifi", host="127.0.0.1")
-    assert isinstance(bus._driver, WifiDriver)
+    assert isinstance(bus._driver._driver, WifiDriver)
     bus.close()
 
 

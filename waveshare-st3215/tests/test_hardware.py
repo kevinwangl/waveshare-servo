@@ -1,3 +1,4 @@
+import os
 import time
 
 import pytest
@@ -27,7 +28,8 @@ def open_bus(mode):
         return Waveshare.open()
     from waveshare_st3215.bridge import TcpPortHandler
 
-    opened = Waveshare.open(mode="wifi")
+    # 电脑连着板子热点时用默认地址；板子在局域网里就设 WAVESHARE_HOST=st-bridge.local。
+    opened = Waveshare.open(mode="wifi", host=os.environ.get("WAVESHARE_HOST", "192.168.4.1"))
     if not isinstance(opened._port, TcpPortHandler):
         opened.close()
         pytest.skip("控制板是旧固件，没有 WiFi 原始包通道")

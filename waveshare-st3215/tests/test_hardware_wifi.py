@@ -1,10 +1,13 @@
+import os
 import time
 
 import pytest
 
 from waveshare_st3215.protocol import ServoError
 from waveshare_st3215.servo import Waveshare
-from waveshare_st3215.wifi import HOST, http_get
+from waveshare_st3215.wifi import HOST as DEFAULT_HOST, http_get
+
+HOST = os.environ.get("WAVESHARE_HOST", DEFAULT_HOST)
 
 pytestmark = pytest.mark.hardware
 
@@ -36,7 +39,7 @@ def wifi_bus():
     for _ in range(6):
         try:
             http_get(HOST, "readID", timeout=1.5)
-            bus = Waveshare.open(mode="wifi")
+            bus = Waveshare.open(mode="wifi", host=HOST)
             driver = bus._driver
             servo = bus.servo(1)
             driver.command(1, 15)
