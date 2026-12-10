@@ -1,6 +1,6 @@
 # waveshare-st3215-protocol
 
-飞特 ST/SC 总线舵机协议库，导入名是 `scservo_sdk`。源码来自飞特官方的 [FTServo_Python](https://github.com/ftservo/FTServo_Python)（MIT，Copyright (c) 2024 ftservo），本仓库的版本经过整理和修改，可能与官方版本不完全相同，沿用 MIT 许可证。飞特官方的 `ftservo-python-sdk` 导入名也是 `scservo_sdk`，两个包不要装在同一个环境里。应用层不要直接调用它，用上一级的 `waveshare-st3215`。
+飞特 ST/SC 总线舵机协议库，导入名是 `waveshare_st3215_protocol`（0.1.0 版本曾是 `scservo_sdk`，0.2.0 起改成和发布名一致，避免与飞特官方 `ftservo-python-sdk` 冲突）。源码来自飞特官方的 [FTServo_Python](https://github.com/ftservo/FTServo_Python)（MIT，Copyright (c) 2024 ftservo），本仓库的版本经过整理和修改，可能与官方版本不完全相同，沿用 MIT 许可证。应用层不要直接调用它，用上一级的 `waveshare-st3215`。
 
 ```powershell
 pip install waveshare-st3215-protocol

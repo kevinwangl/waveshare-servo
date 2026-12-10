@@ -13,7 +13,7 @@
 import sys
 
 import serial
-from scservo_sdk import (
+from waveshare_st3215_protocol import (
     COMM_SUCCESS,
     PortHandler,
     SMS_STS_PRESENT_TEMPERATURE,

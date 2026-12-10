@@ -27,7 +27,7 @@ else:
             termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
         return ch
 
-from scservo_sdk import *                 # Uses SC Servo SDK library
+from waveshare_st3215_protocol import *                 # Uses SC Servo SDK library
 
 # Default setting
 BAUDRATE                    = 1000000           # SC Servo default baudrate : 1000000

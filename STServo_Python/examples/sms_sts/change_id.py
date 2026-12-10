@@ -24,7 +24,7 @@ else:
             termios.tcsetattr(fd, termios.TCSADRAIN, old_settings)
         return ch
 
-from scservo_sdk import *
+from waveshare_st3215_protocol import *
 
 # Default setting
 SCS_ID = 1            # SCServo ID : 1

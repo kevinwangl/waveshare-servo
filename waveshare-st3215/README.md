@@ -10,7 +10,7 @@
 pip install waveshare-st3215
 ```
 
-会自动装上协议库 `waveshare-st3215-protocol`。它提供导入名 `scservo_sdk`，和飞特官方的 `ftservo-python-sdk` 导入名相同，**两个不要装在同一个环境里**。
+会自动装上协议库 `waveshare-st3215-protocol`（导入名 `waveshare_st3215_protocol`）。它和飞特官方的 `ftservo-python-sdk` 互不冲突，可以装在同一个环境里。
 
 本地开发：克隆仓库后 `pip install -e STServo_Python -e "waveshare-st3215[dev]"`。
 

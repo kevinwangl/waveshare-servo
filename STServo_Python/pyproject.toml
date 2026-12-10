@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "waveshare-st3215-protocol"
-version = "0.1.0"
-description = "Feetech ST/SC serial bus servo protocol library (scservo_sdk), used by waveshare-st3215"
+version = "0.2.0"
+description = "Feetech ST/SC serial bus servo protocol library (waveshare_st3215_protocol), used by waveshare-st3215"
 readme = "README.md"
 requires-python = ">=3.9"
 license = "MIT"
@@ -25,4 +25,4 @@ Source = "https://github.com/kevinwangl/waveshare-servo/tree/main/STServo_Python
 Issues = "https://github.com/kevinwangl/waveshare-servo/issues"
 
 [tool.setuptools.packages.find]
-include = ["scservo_sdk*"]
+include = ["waveshare_st3215_protocol*"]

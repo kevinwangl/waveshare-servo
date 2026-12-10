@@ -2,7 +2,7 @@
 
 状态：已实现。下面的目录和迁移描述（如 `stservo-env`）是当时的设计记录，现状以 `docs/使用说明.md` 为准。控制板已刷 `st-bridge-1` 固件，串口和 WiFi 硬件测试都通过。固件改造见 `docs/固件改造方案.md`。
 
-目标：在现有 `scservo_sdk` 之上封装一层应用接口。调用方只使用角度（度）和转速（度/秒）。Windows 和 macOS 安装同一个纯 Python 包。入口只对应微雪控制板，类名用 `Waveshare`，不用缩写。
+目标：在现有 `waveshare_st3215_protocol` 之上封装一层应用接口。调用方只使用角度（度）和转速（度/秒）。Windows 和 macOS 安装同一个纯 Python 包。入口只对应微雪控制板，类名用 `Waveshare`，不用缩写。
 
 已验证的硬件链路：
 
@@ -30,7 +30,7 @@ waveshare-servo/
     tests/
   STServo_Python/            # 现有协议库，应用 SDK 引用它，不复制代码
     pyproject.toml
-    scservo_sdk/
+    waveshare_st3215_protocol/
     examples/
     requirements.txt
 ```
@@ -59,7 +59,7 @@ waveshare-st3215/
       units.py         # 角度、转速、加速度换算，纯函数
       transport.py     # 打开微雪控制板串口，屏蔽 Windows / macOS 差异
       servo.py         # 应用接口
-      protocol.py      # 调用 STServo_Python 里的 scservo_sdk
+      protocol.py      # 调用 STServo_Python 里的 waveshare_st3215_protocol
   tests/
     test_units.py
     test_servo_api.py
@@ -67,7 +67,7 @@ waveshare-st3215/
     test_hardware.py   # 本机舵机已连接，默认执行
 ```
 
-`protocol.py` 写 `from scservo_sdk import sms_sts`。开发时用可编辑安装把旁边的 `STServo_Python` 放进环境，不把 `scservo_sdk` 拷进 `waveshare_st3215`。
+`protocol.py` 写 `from waveshare_st3215_protocol import sms_sts`。开发时用可编辑安装把旁边的 `STServo_Python` 放进环境，不把 `waveshare_st3215_protocol` 拷进 `waveshare_st3215`。
 
 ## 3. 协议库 `STServo_Python` 的目录
 
@@ -75,7 +75,7 @@ waveshare-st3215/
 
 ```
 STServo_Python/
-  pyproject.toml           # 包名 waveshare-st3215-protocol，导入名仍是 scservo_sdk
+  pyproject.toml           # 包名 waveshare-st3215-protocol，导入名 waveshare_st3215_protocol（0.1.0 发布时仍是 waveshare_st3215_protocol，0.2.0 起统一）
   requirements.txt         # pyserial
   README.md
   scservo_sdk/             # 从 stservo-env/scservo_sdk 移出
@@ -235,7 +235,7 @@ py -3 -m pytest -m "not hardware"
 `STServo_Python` 先成为可安装包：
 
 - PyPI 名称：`waveshare-st3215-protocol`
-- 导入名：`scservo_sdk`，和现在的示例一致
+- 导入名：`waveshare_st3215_protocol`，和现在的示例一致
 - 依赖：`pyserial`
 - 版本：`0.1.0`
 
@@ -263,11 +263,11 @@ py -3 -m twine upload --repository testpypi dist/*
 py -3 -m twine upload dist/*
 ```
 
-许可证与现有 `scservo_sdk` 保持一致。wheel 里不带 COM 口号、虚拟环境或本机路径。
+许可证与现有 `waveshare_st3215_protocol` 保持一致。wheel 里不带 COM 口号、虚拟环境或本机路径。
 
 ## 10. 实现顺序
 
-1. 整理 `STServo_Python` 目录，并把 `scservo_sdk` 做成 `waveshare-st3215-protocol` 包
+1. 整理 `STServo_Python` 目录，并把 `waveshare_st3215_protocol` 做成 `waveshare-st3215-protocol` 包
 2. 在上一级建立 `waveshare-st3215`：`units.py` 和 `test_units.py`
 3. `protocol.py`、`servo.py` 和 `test_servo_api.py`
 4. `transport.py`、`Waveshare.open()` 和 `test_transport.py`
@@ -281,6 +281,6 @@ py -3 -m twine upload dist/*
 - 不把 USB 波特率改成 1000000
 - 不在默认测试里让舵机连续旋转
 - 不把直连 USB-TTL 做成 `Waveshare.open()` 的一种模式
-- 不把 `scservo_sdk` 复制进 `waveshare-st3215`
+- 不把 `waveshare_st3215_protocol` 复制进 `waveshare-st3215`
 - 不把 `STservo_sdk` 和 `stservo-env` 放进发布包
 - 不用 WiFi 接口改 ID、中位或舵机模式
