@@ -1,39 +1,48 @@
 # waveshare-st3215
 
-通过微雪 Servo Driver with ESP32，按角度和转速控制 ST3215。入口是 `Waveshare.open()`，USB 侧波特率 115200，打开串口时不拉高 DTR/RTS。
+通过微雪 Servo Driver with ESP32，按角度（度）和转速（度/秒）控制 ST3215。入口是 `Waveshare.open()`。
 
-控制板要刷 `firmware/` 里的 `st-bridge-1` 固件。它开机就打开 USB 串口转发和热点 `ESP32_DEV`，不用再去网页点 Serial Forwarding。
+控制板要刷仓库 `firmware/` 里的 `st-bridge-1` 固件。它开机就打开 USB 串口转发和热点 `ESP32_DEV`，也可以加入局域网（见仓库 `docs/使用说明.md`）。
 
-WiFi 模式先读 `http://192.168.4.1/api/info`，再连 TCP 8888 端口收发原始舵机包，功能和串口模式一样。旧固件没有 `/api/info`，会退回网页点动，只能读状态、开关力矩。
+## 安装
 
-```python
-bus = Waveshare.open(mode="wifi")   # 电脑先连上 ESP32_DEV，密码 12345678
+这个包和协议库 `stservo-sdk` 都没有上传 PyPI，**先装协议库，再装本包**：
+
+```sh
+pip install "git+https://github.com/kevinwangl/waveshare-servo.git#subdirectory=STServo_Python"
+pip install "git+https://github.com/kevinwangl/waveshare-servo.git#subdirectory=waveshare-st3215"
 ```
 
-板子也可以加入局域网：在固件目录放 `wifi_config.h`（见 `docs/使用说明.md`），之后用 mDNS 名字连接，电脑不用切换 WiFi。
+本地开发：克隆仓库后 `pip install -e STServo_Python -e "waveshare-st3215[dev]"`。
 
-```python
-bus = Waveshare.open(mode="wifi", host="st-bridge.local")
-```
-
-串口模式打开后会自动等板子开机扫描结束（`ready_timeout`，默认 5 秒）。完整用法见 `docs/使用说明.md`。
-
-串口和 WiFi 可以同时连着，但同一时间只用一路。
+## 快速开始
 
 ```python
 from waveshare_st3215 import Waveshare
 
-bus = Waveshare.open("COM3")
-servo = bus.servo(1)
-servo.move_to(180, speed=90)
-servo.wait_until_stopped()
-bus.close()
+with Waveshare.open() as bus:                 # 自动找 USB 串口
+    servo = bus.servo(1)
+    servo.move_to(180, speed=90)
+    servo.wait_until_stopped(timeout=5)
+    print(servo.read().angle_deg)
 ```
 
-协议库用旁边的 `STServo_Python`（包名 `stservo-sdk`），不复制进本包。
+WiFi：
 
-```powershell
-py -3 -m pip install -e ../STServo_Python
-py -3 -m pip install -e ".[dev]"
-py -3 -m pytest
+```python
+Waveshare.open(mode="wifi")                          # 连板子热点 ESP32_DEV
+Waveshare.open(mode="wifi", host="st-bridge.local")  # 连局域网里的板子
 ```
+
+## 文档
+
+- [集成指南](docs/集成指南.md)：安装、接口参考、单位规则、连接方式、并发约定、错误处理、已知限制。
+- [examples/](examples/)：可运行的示例脚本。
+
+## 测试
+
+```sh
+pytest waveshare-st3215
+```
+
+硬件测试要接着板子和舵机，会让舵机转动。

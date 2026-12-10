@@ -9,6 +9,7 @@ GitHub：`https://github.com/kevinwangl/waveshare-servo`，**公开仓库**。�
 - `STServo_Python`：协议库，PyPI 名 `stservo-sdk`，导入名 `scservo_sdk`。源码已移出失效的 `stservo-env`，该虚拟环境已删除。`STservo_sdk` 不打包。
 - `waveshare-st3215`：应用 SDK，导入名 `waveshare_st3215`。Windows 本机已 `pip install -e`。未上传 PyPI。
 - `docs/使用说明.md`：连接、刷固件、局域网配置、Python 用法、常见问题。
+- `waveshare-st3215/docs/集成指南.md`：SDK 集成说明（安装、接口、单位、并发、错误、限制）。`waveshare-st3215/examples/` 有 4 个示例。两个包都没上传 PyPI，安装要先装 `STServo_Python` 再装本包（PyPI 上没有 `stservo-sdk`，将来有人抢注有风险）。
 - `docs/ST3215_SDK方案.md`：应用 SDK 方案（设计记录，现状以使用说明为准）。应用入口用全名 `Waveshare`，不用 `WS`。
 - `docs/固件改造方案.md`：`st-bridge-1` 固件改造方案、刷写记录、验证结果和待办。
 - `hardware/3d/`：`ST3215.step`、`Servo_Driver_with_ESP32.step`，从下载目录的 `ST3215-3D`、`Servo_Driver_with_ESP32_STEP` 复制，内容未改。
@@ -49,6 +50,7 @@ GitHub：`https://github.com/kevinwangl/waveshare-servo`，**公开仓库**。�
 - WiFi：`Waveshare.open(mode="wifi")` 连热点（host 默认 `192.168.4.1`）；局域网用 `Waveshare.open(mode="wifi", host="st-bridge.local")`。SDK 先用 `getaddrinfo(AF_INET)` 把名字解析成 IPv4（macOS 解析 `.local` 会为 AAAA 白等约 5 秒），网页请求不走 `HTTP_PROXY`（本机设了 `127.0.0.1:7890`，会返回 502）。新固件走 TCP 原始包通道（`bridge.py` 的 `TcpPortHandler`），所有操作和串口相同，`ping()` 返回 777。旧固件没有 `/api/info`，退回网页点动 `WifiDriver`。
 - `action()` 和 `sync_move()` 是广播，发完等 20ms 再返回，否则马上查 moving 会读到 0。
 - `zero_deg`、`invert` 只在软件里生效，不写 EPROM。不要改 ID、波特率、中位校准、轮模式、步进模式。
+- `Waveshare` 支持 `with`，退出自动 `close()`。SDK 不是线程安全的（没有锁），已写进集成指南。`read().angle_deg` 返回实际角度，不反向应用 `zero_deg`/`invert`。加速度固定 50。
 - 串口 `open()` 会等板子开机扫描结束：反复 ping 舵机 1，最多 5 秒（`ready_timeout`、`probe_id`），超时不报错。Mac 上打开串口会让 ESP32 复位，不等的话第一次读会报 `Incorrect status packet!`。没接舵机 1 时每次打开多等 5 秒。
 - 待处理：`sync_move` 忽略每个舵机的 `zero_deg`、`invert`；负载按 BIT15 取符号，文档说方向位是 BIT10，待真机确认；缺状态字节（0x41）解析、RESET（0x0A）、SYNC READ（0x82）。
 - 待决定：`.kiro/steering` 是否继续公开；`firmware/SCServo/examples/` 是否保留；固件里没用的 ESP-NOW 主从功能；旧固件兼容代码（`wifi.py` 的 `WifiDriver`、`test_hardware_wifi.py`）；WiFi 硬件测试写死 `192.168.4.1`，局域网下跑不了。
