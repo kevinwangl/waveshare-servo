@@ -191,3 +191,10 @@ class Waveshare:
     def close(self):
         if self._port is not None:
             self._port.closePort()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, exc_type, exc, traceback):
+        self.close()
+        return False

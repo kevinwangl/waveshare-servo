@@ -1,6 +1,6 @@
 import pytest
 
-from waveshare_st3215.servo import Servo, sync_move
+from waveshare_st3215.servo import Servo, Waveshare, sync_move
 
 
 class Group:
@@ -127,3 +127,18 @@ def test_wait_until_stopped_times_out():
 def test_ping_returns_the_model_number():
     driver = FakeDriver()
     assert Servo(driver, 1).ping() == 777
+
+
+def test_with_closes_the_port_even_when_the_body_raises():
+    class Port:
+        closed = 0
+
+        def closePort(self):
+            self.closed += 1
+
+    port = Port()
+    with pytest.raises(RuntimeError):
+        with Waveshare(FakeDriver(), port) as bus:
+            assert isinstance(bus, Waveshare)
+            raise RuntimeError("boom")
+    assert port.closed == 1
