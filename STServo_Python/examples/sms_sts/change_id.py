@@ -1,3 +1,10 @@
+# 警告：这个脚本会把舵机 ID 写进 EPROM。改错 ID 会让总线上的舵机冲突或失联，
+# 本项目的应用 SDK 也不提供这个操作。确实要改时，总线上只接一个舵机，并加 --force 运行。
+import sys
+
+if "--force" not in sys.argv:
+    sys.exit("拒绝运行：会写舵机 EPROM。确认后加 --force。")
+
 import sys
 import os
 
