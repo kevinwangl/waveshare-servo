@@ -62,6 +62,9 @@ GitHub：`https://github.com/kevinwangl/waveshare-servo`，**公开仓库**。�
 - `servo.ping()` 是两次总线往返；WiFi 单次往返中位数约 15 ms。macOS 上 `curl` 访问 `st-bridge.local` 会因 AAAA 查询等 5 秒，要用 `-m 10` 或直接用 IP。
 - `/api/info` 新增 `sta_disconnects`、`sta_last_reason`、`rssi`、`uptime_s`、`free_heap`、`min_free_heap`，可用来发现掉线、意外重启和内存泄漏。
 - 固件 TCP 8888 只保留一个客户端，新连接顶替旧连接。
+- 2026-12-10 稳定性测试已跑：故障注入、运动类、恢复、2 小时长稳（WiFi 只读 1 小时 29855 次读取 0 失败，串口运动 1 小时 2876 次 0 失败，温度 ≤ 39 ℃）。未做：L-3（24 小时）、F-2 断网重连（用户决定先不测）、F-3 到 F-5、F-8、S-12。报告在 `docs/测试报告.md`。
+- SDK 已发布到 0.2.2（PyPI）。`wait_until_stopped` 读到不动后隔 40 ms 再确认一次，因为 WiFi 上 action 后第一次读到 moving=0 不可信。
+- 板子 `/api/info` 的 `sta_disconnects`、`sta_last_reason`（208）显示它在运动测试期间掉过 2 次线并自动恢复，原因没查明。
 
 ## 测试
 
