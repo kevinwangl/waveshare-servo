@@ -1,5 +1,7 @@
 """打开微雪控制板的 USB 串口。波特率固定 115200，DTR/RTS 保持低，避免 ESP32 复位。"""
 
+import time
+
 import serial
 from scservo_sdk import PortHandler, sms_sts
 
@@ -48,3 +50,18 @@ def connect(port_name):
     handler.is_open = True
     handler.tx_time_per_byte = (1000.0 / BAUDRATE) * 10.0
     return handler, sms_sts(handler)
+
+
+def wait_until_ready(driver, probe_id, timeout, interval=0.25):
+    """打开串口可能让板子复位，开机扫描约 2 秒内读不到舵机。
+
+    反复 ping probe_id，通了就返回；超时也不报错（舵机可能真的不在），交给后续操作报告。
+    """
+    deadline = time.monotonic() + timeout
+    while True:
+        _, result, _ = driver.ping(probe_id)
+        if result == 0:
+            return True
+        if time.monotonic() >= deadline:
+            return False
+        time.sleep(interval)

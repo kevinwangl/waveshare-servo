@@ -1,5 +1,6 @@
 """应用接口。调用方使用度和度/秒，不使用 0–4095 步数。"""
 
+import socket
 import time
 from dataclasses import dataclass
 
@@ -12,7 +13,7 @@ from waveshare_st3215.protocol import (
     ServoError,
     check,
 )
-from waveshare_st3215.transport import connect, find_port
+from waveshare_st3215.transport import connect, find_port, wait_until_ready
 from waveshare_st3215.units import (
     angle_to_steps,
     apply_frame,
@@ -146,13 +147,14 @@ class Waveshare:
         self._port = port
 
     @classmethod
-    def open(cls, port=None, mode="serial", host="192.168.4.1"):
+    def open(cls, port=None, mode="serial", host="192.168.4.1", ready_timeout=5.0, probe_id=1):
         if mode == "wifi":
             return cls._open_wifi(host)
         if mode != "serial":
             raise ServoError(f"未知模式 {mode}")
         port_name = port or find_port()
         handler, driver = connect(port_name)
+        wait_until_ready(driver, probe_id, ready_timeout)
         return cls(driver, handler)
 
     @classmethod
@@ -161,6 +163,8 @@ class Waveshare:
         from waveshare_st3215.bridge import board_info, connect_tcp
 
         try:
+            # 只查 IPv4：板子的 mDNS 不回 AAAA，系统解析 st-bridge.local 会白等约 5 秒。
+            host = socket.getaddrinfo(host, 80, socket.AF_INET, socket.SOCK_STREAM)[0][4][0]
             info = board_info(host)
         except OSError as exc:
             raise ServoError(f"连不上 WiFi 控制板 {host}: {exc}") from exc

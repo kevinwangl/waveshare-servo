@@ -10,6 +10,14 @@ WiFi 模式先读 `http://192.168.4.1/api/info`，再连 TCP 8888 端口收发�
 bus = Waveshare.open(mode="wifi")   # 电脑先连上 ESP32_DEV，密码 12345678
 ```
 
+板子也可以加入局域网：在固件目录放 `wifi_config.h`（见 `docs/使用说明.md`），之后用 mDNS 名字连接，电脑不用切换 WiFi。
+
+```python
+bus = Waveshare.open(mode="wifi", host="st-bridge.local")
+```
+
+串口模式打开后会自动等板子开机扫描结束（`ready_timeout`，默认 5 秒）。完整用法见 `docs/使用说明.md`。
+
 串口和 WiFi 可以同时连着，但同一时间只用一路。
 
 ```python

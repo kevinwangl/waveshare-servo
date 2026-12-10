@@ -1,7 +1,7 @@
 import serial
 
 from waveshare_st3215.servo import Waveshare
-from waveshare_st3215.transport import find_port
+from waveshare_st3215.transport import find_port, wait_until_ready
 
 
 class Info:
@@ -53,8 +53,31 @@ def test_open_keeps_dtr_and_rts_low_at_115200(monkeypatch):
         "waveshare_st3215.transport.serial.Serial",
         lambda: created,
     )
+    monkeypatch.setattr("waveshare_st3215.servo.wait_until_ready", lambda *args: True)
     bus = Waveshare.open("COM3")
     assert created.opened_flags == (False, False, 115200)
     assert created.dtr is False
     assert created.rts is False
     bus.close()
+
+
+def test_wait_until_ready_retries_until_ping_succeeds():
+    class Driver:
+        def __init__(self):
+            self.calls = 0
+
+        def ping(self, servo_id):
+            self.calls += 1
+            return 777, (0 if self.calls == 3 else -7), 0
+
+    driver = Driver()
+    assert wait_until_ready(driver, 1, timeout=2, interval=0.01) is True
+    assert driver.calls == 3
+
+
+def test_wait_until_ready_gives_up_without_raising():
+    class Driver:
+        def ping(self, servo_id):
+            return 0, -6, 0
+
+    assert wait_until_ready(Driver(), 1, timeout=0.05, interval=0.01) is False

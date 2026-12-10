@@ -72,7 +72,9 @@ def parse_status(text):
 
 def http_get(host, path, timeout=2):
     request = urllib.request.Request(f"http://{host}/{path}")
-    with urllib.request.urlopen(request, timeout=timeout) as response:
+    # 控制板在局域网里，不能经过环境变量里的 HTTP_PROXY，否则会得到 502。
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    with opener.open(request, timeout=timeout) as response:
         return response.read().decode("utf-8", "replace")
 
 
