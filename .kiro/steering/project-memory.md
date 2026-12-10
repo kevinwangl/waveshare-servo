@@ -8,13 +8,16 @@ GitHub：`https://github.com/kevinwangl/waveshare-servo`，**公开仓库**。�
 
 - `STServo_Python`：协议库，PyPI 名 `stservo-sdk`，导入名 `scservo_sdk`。源码已移出失效的 `stservo-env`，该虚拟环境已删除。`STservo_sdk` 不打包。
 - `waveshare-st3215`：应用 SDK，导入名 `waveshare_st3215`。Windows 本机已 `pip install -e`。未上传 PyPI。
-- `docs/ST3215_SDK方案.md`：应用 SDK 方案。应用入口用全名 `Waveshare`，不用 `WS`。
+- `docs/使用说明.md`：连接、刷固件、局域网配置、Python 用法、常见问题。
+- `docs/ST3215_SDK方案.md`：应用 SDK 方案（设计记录，现状以使用说明为准）。应用入口用全名 `Waveshare`，不用 `WS`。
 - `docs/固件改造方案.md`：`st-bridge-1` 固件改造方案、刷写记录、验证结果和待办。
 - `hardware/3d/`：`ST3215.step`、`Servo_Driver_with_ESP32.step`，从下载目录的 `ST3215-3D`、`Servo_Driver_with_ESP32_STEP` 复制，内容未改。
+- `STServo_Python/examples/`：只留 `sms_sts`（ST3215 用的协议）和 `waveshare_board`。`scscl` 示例和 `requirements.txt` 已删（2026-12-10）。`sms_sts/change_id.py` 要加 `--force` 才运行，因为会写 EPROM。
 - `STServo_Python/examples/waveshare_board/`：只读诊断脚本 `serial_read.py`、`wifi_read.py`（原 `test_servo.py`、`test_waveshare.py`）。
 - 2026-12-05 整理：`ST Servo/` 改名为 `firmware/`（目录名带空格，shell 里容易出错）。
 - `firmware`：控制板固件。`ServoDriverST/` 原是微雪 ST 出厂固件源码，已改成 `st-bridge-1`。`SCServo/` 是飞特 Arduino 库。macOS 用 `build.sh`、`flash.sh`，Windows 用 `build.ps1`、`flash.ps1`，`check_otadata.py` 判断启动分区，用法见 `firmware/README.md`。产物在 `firmware/build/`，备份在 `firmware/backups/`，都被 git 忽略。
-- 源码里原有的 STA 热点账号密码已换成占位符 `YOUR_WIFI_SSID` / `YOUR_WIFI_PASSWORD`。
+- 局域网 WiFi 账号密码放在 `firmware/ServoDriverST/wifi_config.h`，被 git 忽略，模板是 `wifi_config.example.h`。源码里不留真实账号密码。
+- 2026-12-10 清理：删了旧的 `ST Servo/` 目录和空壳 `PreferencesConfig.h`。macOS 上虚拟环境在项目根目录 `.venv`（git 忽略），不要放到 `~/.cache`。
 
 ## 硬件
 
@@ -28,25 +31,28 @@ GitHub：`https://github.com/kevinwangl/waveshare-servo`，**公开仓库**。�
 ## 固件 st-bridge-1
 
 - 开机扫描舵机后自动打开 USB 转发并一直开着，热点照开。TCP 8888 原样转发舵机包。`/api/info` 返回 `{"version":"st-bridge-1","bridge_port":8888,...}`。
+- 局域网：热点一直开着（AP+STA）。`wifi_config.h` 里有 `STA_SSID` 时同时连局域网，注册 mDNS `st-bridge.local`（HTTP 80、TCP 8888），断线自动重连。只支持 2.4GHz。没有配置文件就只开热点。`/api/info` 多了 `mdns`、`sta_connected`。版本号仍是 `st-bridge-1`。2026-12-10 已刷入并在 Mac 上验证：板子加入公司局域网，IP 由路由器分配，`st-bridge.local` 解析正常，SDK 走 TCP 通道 ping 返回 777。热点在加局域网后没有重新实测，断线重连也没测。
 - `BUS.h`：互斥锁管 `Serial1`，回包发给最后发数据的一路。用户要求：两路都能连，不需要同时控制。
 - 后台轮询只在转发空闲 500ms 以上时读舵机。网页 `/cmd` 先拿锁。舵机 `IOTimeOut` 改为 10ms。
 - USB 不输出调试文字（`DEBUG_SERIAL 0`），USB JSON 命令已删。
 - 已删写 EPROM 的功能：网页 cmd 1/9–1/16（设中位、改模式、改 ID、转发开关）。不要加回来。
 - esp32 核心 2.0.17 要求分区表带 MD5。出厂 SC 分区表没有，只写 `0x10000` 会开机断言失败并循环重启（灯一直亮，看不出来），要再写 `0x8000` 分区表。`flash.sh` 和 `flash.ps1` 用 `check_partitions.py` 自动判断，没有 MD5 且布局一致时连分区表一起写。
-- macOS 脚本只在 Windows 的 Git Bash 里做过 `bash -n`、`DRY_RUN=1 ./flash.sh` 和 `./build.sh` 编译验证，还没在 Mac 上真机刷过。`.gitattributes` 让 `.sh` 保持 LF。
+- macOS 脚本 2026-12-10 已在 Mac 上真机刷过两次（`YES=1 ./flash.sh`，写入后摘要校验通过）。`build.sh`、`flash.sh` 已设可执行位。`.gitattributes` 让 `.sh` 保持 LF。
 - 编译环境（Windows）：arduino-cli 1.6.0（winget `ArduinoSA.CLI`），核心 `esp32:esp32@2.0.17`（官方索引），esptool 5.7.0（pip，命令用连字符如 `write-flash`）。应用约 820KB，占 62%。核心下载约 900MB，GitHub 下载常断，要重试。
-- 编译环境（macOS arm64）：arduino-cli 用 Arduino IDE 自带的，核心 `esp32:esp32@2.0.17-cn`，esptool 用 `~/.cache/esptool-venv` 里的 4.5.1。
+- 编译环境（macOS arm64）：arduino-cli 1.6.0 用 Arduino IDE 自带的，核心 `esp32:esp32@2.0.17-cn`，esptool 用 `~/.cache/esptool-venv` 里的 4.5.1。加了局域网功能后应用约 848KB，占 64%。
 - macOS 自带 bash 3.2：`set -u` 下空数组要写 `${arr[@]+"${arr[@]}"}`；变量后紧跟中文标点要写 `${VAR}`。
 - PowerShell 把脚本经管道送给 `py -3 -` 会把中文变成 `?`，含中文的 Python 脚本要先写成文件再运行。
 
 ## API
 
 - 串口：`Waveshare.open()` 或 `Waveshare.open("COM3")`。
-- WiFi：`Waveshare.open(mode="wifi")`。新固件走 TCP 原始包通道（`bridge.py` 的 `TcpPortHandler`），所有操作和串口相同，`ping()` 返回 777。旧固件没有 `/api/info`，退回网页点动 `WifiDriver`。
+- WiFi：`Waveshare.open(mode="wifi")` 连热点（host 默认 `192.168.4.1`）；局域网用 `Waveshare.open(mode="wifi", host="st-bridge.local")`。SDK 先用 `getaddrinfo(AF_INET)` 把名字解析成 IPv4（macOS 解析 `.local` 会为 AAAA 白等约 5 秒），网页请求不走 `HTTP_PROXY`（本机设了 `127.0.0.1:7890`，会返回 502）。新固件走 TCP 原始包通道（`bridge.py` 的 `TcpPortHandler`），所有操作和串口相同，`ping()` 返回 777。旧固件没有 `/api/info`，退回网页点动 `WifiDriver`。
 - `action()` 和 `sync_move()` 是广播，发完等 20ms 再返回，否则马上查 moving 会读到 0。
 - `zero_deg`、`invert` 只在软件里生效，不写 EPROM。不要改 ID、波特率、中位校准、轮模式、步进模式。
-- 待处理：`sync_move` 忽略每个舵机的 `zero_deg`、`invert`；负载按 BIT15 取符号，文档说方向位是 BIT10，待真机确认；缺状态字节（0x41）解析、RESET（0x0A）、SYNC READ（0x82）；打开串口时若板子还在开机扫描（上电约 2 秒内）没有重试。
+- 串口 `open()` 会等板子开机扫描结束：反复 ping 舵机 1，最多 5 秒（`ready_timeout`、`probe_id`），超时不报错。Mac 上打开串口会让 ESP32 复位，不等的话第一次读会报 `Incorrect status packet!`。没接舵机 1 时每次打开多等 5 秒。
+- 待处理：`sync_move` 忽略每个舵机的 `zero_deg`、`invert`；负载按 BIT15 取符号，文档说方向位是 BIT10，待真机确认；缺状态字节（0x41）解析、RESET（0x0A）、SYNC READ（0x82）。
+- 待决定：`.kiro/steering` 是否继续公开；`firmware/SCServo/examples/` 是否保留；固件里没用的 ESP-NOW 主从功能；旧固件兼容代码（`wifi.py` 的 `WifiDriver`、`test_hardware_wifi.py`）；WiFi 硬件测试写死 `192.168.4.1`，局域网下跑不了。
 
 ## 测试
 
-Windows 在 `waveshare-servo` 下执行 `py -3 -m pytest waveshare-st3215`，macOS 用 `python3 -m pytest waveshare-st3215`。最近一次完整跑（电脑连着 `ESP32_DEV`）：54 项通过，3 项跳过（旧固件网页点动测试）。`test_hardware.py` 串口和 WiFi 各跑一遍，结束时舵机回到本轮开始的角度。舵机停放位置用 180°。
+Windows 在 `waveshare-servo` 下执行 `py -3 -m pytest waveshare-st3215`，macOS 用 `.venv/bin/python -m pytest waveshare-st3215`（系统 Python 没有 pytest 和 pyserial）。Windows 最近一次完整跑（电脑连着 `ESP32_DEV`）：54 项通过，3 项跳过（旧固件网页点动测试）。macOS 2026-12-10：46 项通过，13 项跳过（WiFi 硬件测试，Mac 没连热点），串口硬件测试 10 项全过。`test_hardware.py` 串口和 WiFi 各跑一遍，结束时舵机回到本轮开始的角度。舵机停放位置用 180°。
