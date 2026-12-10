@@ -200,3 +200,54 @@ def test_threads_share_one_connection(make_bus):
     for t in threads:
         t.join()
     assert not errors, errors[:3]
+
+
+# A-3 两个回包粘在一起一次到达：多出来的那个不能被下一个请求当成自己的回包
+def test_a3_coalesced_duplicate_reply_is_dropped(make_bus):
+    board, bus = make_bus(lambda index, reply: [(0, reply + reply)])
+    position, result, _ = bus._driver.ReadPos(1)
+    assert (position, result) == (1043, 0)
+    time.sleep(0.05)
+    board.set_position(2000)
+    position, result, _ = bus._driver.ReadPos(1)
+    assert (position, result) == (2000, 0)
+
+
+# A-10 随机注入故障：只允许返回正确值或抛 ServoError，不能返回错误的数值，也不能崩溃或挂起
+def test_a10_random_faults(make_bus):
+    import random
+
+    rng = random.Random(10)
+
+    def behavior(index, reply):
+        roll = rng.random()
+        if roll < 0.55:
+            return [(0, reply)]
+        if roll < 0.70:
+            return [(rng.uniform(0.0, 0.05), reply)]
+        if roll < 0.80:
+            return [(0.002, bytes([byte])) for byte in reply]
+        if roll < 0.86:
+            return [(0, reply[:-3])]
+        if roll < 0.92:
+            return [(0, reply[:-1] + bytes([reply[-1] ^ 0xFF]))]
+        if roll < 0.96:
+            return [(0, packet(2, reply[5:-1]))]
+        return []  # 丢掉
+
+    _, bus = make_bus(behavior)
+    started = time.monotonic()
+    good = bad = 0
+    for _ in range(300):
+        try:
+            position = bus.servo(1)._driver.ReadPos(1)
+        except Exception as exc:  # noqa: BLE001
+            raise AssertionError(f"抛出了非预期的异常 {exc!r}") from exc
+        value, result, _ = position
+        if result == 0:
+            assert value == 1043, f"返回了错误的数值 {value}"
+            good += 1
+        else:
+            bad += 1
+    assert good > 150, f"成功只有 {good} 次"
+    assert time.monotonic() - started < 300

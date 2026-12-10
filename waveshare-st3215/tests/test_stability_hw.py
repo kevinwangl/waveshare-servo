@@ -6,38 +6,15 @@ WiFi 地址：WAVESHARE_HOST（默认 192.168.4.1，板子在局域网里用 st-
 这些用例只读，不会让舵机运动。
 """
 
-import os
 import time
 
 import pytest
 
-from conftest import stability_modes
 from thresholds import LIMITS, SANE
 from waveshare_st3215.protocol import ServoError
-from waveshare_st3215.servo import Waveshare
+from conftest import open_bus
 
 pytestmark = [pytest.mark.hardware, pytest.mark.stability]
-
-
-def open_bus(mode):
-    if mode == "serial":
-        return Waveshare.open(os.environ.get("WAVESHARE_PORT"))
-    return Waveshare.open(mode="wifi", host=os.environ.get("WAVESHARE_HOST", "192.168.4.1"))
-
-
-@pytest.fixture(params=stability_modes())
-def mode(request):
-    return request.param
-
-
-@pytest.fixture
-def bus(mode):
-    try:
-        opened = open_bus(mode)
-    except ServoError as exc:
-        pytest.skip(f"打不开控制板（{mode}）：{exc}")
-    yield opened
-    opened.close()
 
 
 def check_limits(recorder, mode, keys):

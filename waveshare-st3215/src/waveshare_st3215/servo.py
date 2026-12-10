@@ -26,6 +26,9 @@ from waveshare_st3215.units import (
 
 DEFAULT_ACC = 50
 ACTION_SETTLE_S = 0.02
+# 读到"没在动"后隔这么久再确认一次。命令刚发出时舵机可能还没开始动，
+# 在 WiFi 上 action 和随后的读取请求会挤在一起到达，第一次读到 0 并不代表已经停住。
+STOP_CONFIRM_S = 0.04
 
 # 回读值的合理范围。超出就说明回包错位或损坏，不是真实数据，按错误处理。
 SANE_VOLTAGE_V = (5.0, 15.0)
@@ -143,7 +146,11 @@ class Servo:
             moving, result, error = self._driver.ReadMoving(self.id)
             check(self._driver, result, error)
             if moving == 0:
-                return
+                time.sleep(STOP_CONFIRM_S)
+                moving, result, error = self._driver.ReadMoving(self.id)
+                check(self._driver, result, error)
+                if moving == 0:
+                    return
             time.sleep(0.05)
         raise TimeoutError(f"舵机 {self.id} 在 {timeout} 秒内没有停住")
 

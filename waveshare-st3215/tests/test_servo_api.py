@@ -112,8 +112,16 @@ def test_sync_move_one_servo():
 
 def test_wait_until_stopped_polls_the_moving_flag():
     driver = FakeDriver()
-    driver.moving = [1, 0]
+    driver.moving = [1, 0, 0]
     Servo(driver, 1).wait_until_stopped(timeout=1)
+    assert driver.moving == [0]
+
+
+def test_wait_until_stopped_does_not_trust_a_single_zero():
+    """命令刚发出时舵机还没开始动，第一次读到 0 要再确认一次。"""
+    driver = FakeDriver()
+    driver.moving = [0, 1, 1, 0, 0]
+    Servo(driver, 1).wait_until_stopped(timeout=2)
     assert driver.moving == [0]
 
 

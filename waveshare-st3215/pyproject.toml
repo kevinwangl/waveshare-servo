@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "waveshare-st3215"
-version = "0.2.1"
+version = "0.2.2"
 description = "Control an ST3215 through the Waveshare Servo Driver with ESP32 using angle and speed"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -34,8 +34,9 @@ where = ["src"]
 pythonpath = ["src", "../STServo_Python"]
 testpaths = ["tests"]
 # 稳定性测试默认不跑，要用 pytest -m stability 才会运行。
-addopts = "-m 'not stability'"
+addopts = "-m 'not stability and not soak'"
 markers = [
     "hardware: connected ST3215 on the Waveshare board",
-    "stability: repeated, stress and long-running tests (run with -m stability)",
+    "stability: repeated and stress tests (run with -m stability)",
+    "soak: hour-long tests (run with -m soak, WAVESHARE_SOAK_MINUTES sets the duration)",
 ]
