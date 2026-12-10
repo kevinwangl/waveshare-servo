@@ -5,12 +5,12 @@ import select
 import socket
 import urllib.error
 
-from scservo_sdk import PortHandler, sms_sts
+from waveshare_st3215_protocol import PortHandler, sms_sts
 
 from waveshare_st3215.protocol import ServoError
 from waveshare_st3215.wifi import http_get
 
-# WiFi 往返比串口慢，回包超时在 scservo_sdk 默认的 50 ms 上再加这么多。
+# WiFi 往返比串口慢，回包超时在 waveshare_st3215_protocol 默认的 50 ms 上再加这么多。
 EXTRA_TIMEOUT_MS = 150
 
 
@@ -30,7 +30,7 @@ def board_info(host, timeout=1.5):
 
 
 class TcpPortHandler(PortHandler):
-    """把 scservo_sdk 的串口读写换成 TCP socket。"""
+    """把 waveshare_st3215_protocol 的串口读写换成 TCP socket。"""
 
     def __init__(self, host, port, connect_timeout=3.0, sock=None):
         super().__init__(f"tcp://{host}:{port}")

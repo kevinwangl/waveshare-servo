@@ -81,3 +81,41 @@ def test_wait_until_ready_gives_up_without_raising():
             return 0, -6, 0
 
     assert wait_until_ready(Driver(), 1, timeout=0.05, interval=0.01) is False
+
+
+def test_open_serial_clears_dtr_and_rts_in_one_ioctl(monkeypatch):
+    """逐根清线会产生复位波形：必须只有一次 ioctl，同时清 DTR 和 RTS。"""
+    import fcntl
+    import struct
+    import termios
+
+    from waveshare_st3215 import transport
+
+    calls = []
+
+    class PosixLike(FakeSerial):
+        def __init__(self):
+            super().__init__()
+            self.pyserial_updates = []
+            self._update_dtr_state = lambda: self.pyserial_updates.append("dtr")
+            self._update_rts_state = lambda: self.pyserial_updates.append("rts")
+
+        def open(self):
+            # open() 期间 pyserial 的逐根更新必须已被屏蔽。
+            self._update_dtr_state()
+            self._update_rts_state()
+
+        def fileno(self):
+            return 42
+
+    created = PosixLike()
+    monkeypatch.setattr(transport.serial, "Serial", lambda: created)
+    monkeypatch.setattr(transport.os, "name", "posix")
+    monkeypatch.setattr(fcntl, "ioctl", lambda fd, request, arg: calls.append((fd, request, arg)))
+
+    transport.open_serial("/dev/fake")
+
+    assert created.pyserial_updates == []
+    assert calls == [
+        (42, termios.TIOCMBIC, struct.pack("I", termios.TIOCM_DTR | termios.TIOCM_RTS))
+    ]

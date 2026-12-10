@@ -1,6 +1,6 @@
 """把 sms_sts 的返回值收成异常，并集中寄存器地址。"""
 
-from scservo_sdk import (
+from waveshare_st3215_protocol import (
     COMM_SUCCESS,
     SMS_STS_PRESENT_CURRENT_L,
     SMS_STS_PRESENT_LOAD_L,
