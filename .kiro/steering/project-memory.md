@@ -9,7 +9,7 @@ GitHub：`https://github.com/kevinwangl/waveshare-servo`，**公开仓库**。�
 - `STServo_Python`：协议库，PyPI 名和导入名都是 `waveshare-st3215-protocol` / `waveshare_st3215_protocol`（0.1.0 的导入名是 `scservo_sdk`，0.2.0 起改成一致）。源码已移出失效的 `stservo-env`，该虚拟环境已删除。`STservo_sdk` 不打包。
 - `waveshare-st3215`：应用 SDK，导入名 `waveshare_st3215`。Windows 本机已 `pip install -e`。已上传 PyPI，见下。
 - `docs/使用说明.md`：连接、刷固件、局域网配置、Python 用法、常见问题。
-- `waveshare-st3215/docs/集成指南.md`：SDK 集成说明（安装、接口、单位、并发、错误、限制）。`waveshare-st3215/examples/` 有 4 个示例。2026-12-10 已上传 PyPI：`waveshare-st3215` 0.1.0 和协议库 `waveshare-st3215-protocol` 0.1.0；0.2.0 也已上传（导入名改为一致，修复打开串口复位）（原名 `stservo-sdk` 已改名，因为容易被当成飞特官方包），MIT，作者 kevinwangl。`pip install waveshare-st3215` 会带上协议库。协议库源自飞特官方 FTServo_Python（MIT，Copyright 2024 ftservo），LICENSE 保留了原版权行。0.2.0 起导入名不再和官方 `ftservo-python-sdk` 的 `scservo_sdk` 冲突，可共存。重发要改版本号，同一版本不能重传。上传用的 PyPI token 是用户在对话里贴出的，已暴露，必须在 PyPI 上作废；不要把 token 写进文件。仓库根目录没有 LICENSE（固件和 3D 模型的许可不明），只有两个包各自带 LICENSE。
+- `waveshare-st3215/docs/集成指南.md`：SDK 集成说明（安装、接口、单位、并发、错误、限制）。`waveshare-st3215/examples/` 有 4 个示例。2026-12-10 已上传 PyPI：`waveshare-st3215` 0.1.0 和协议库 `waveshare-st3215-protocol` 0.1.0；0.2.0 也已上传（导入名改为一致，修复打开串口复位）（原名 `stservo-sdk` 已改名，因为容易被当成飞特官方包），MIT，作者 kevinwangl。`pip install waveshare-st3215` 会带上协议库。协议库源自飞特官方 FTServo_Python（MIT，Copyright 2024 ftservo），LICENSE 保留了原版权行。0.2.0 起导入名不再和官方 `ftservo-python-sdk` 的 `scservo_sdk` 冲突，可共存。重发要改版本号，同一版本不能重传。PyPI token 已换新，用户要求放在 macOS 本机 `~/.pypirc`（权限 600，仓库外），上传用 `../.venv/bin/python -m twine upload dist/*`。不要把 token 写进仓库里的文件，也不要在对话里显示。仓库根目录没有 LICENSE（固件和 3D 模型的许可不明），只有两个包各自带 LICENSE。
 - `docs/ST3215_SDK方案.md`：应用 SDK 方案（设计记录，现状以使用说明为准）。应用入口用全名 `Waveshare`，不用 `WS`。
 - `docs/固件改造方案.md`：`st-bridge-1` 固件改造方案、刷写记录、验证结果和待办。
 - `hardware/3d/`：`ST3215.step`、`Servo_Driver_with_ESP32.step`，从下载目录的 `ST3215-3D`、`Servo_Driver_with_ESP32_STEP` 复制，内容未改。
@@ -64,7 +64,7 @@ GitHub：`https://github.com/kevinwangl/waveshare-servo`，**公开仓库**。�
 - 固件 TCP 8888 只保留一个客户端，新连接顶替旧连接。
 - 2026-12-10 稳定性测试已跑：故障注入、运动类、恢复、2 小时长稳（WiFi 只读 1 小时 29855 次读取 0 失败，串口运动 1 小时 2876 次 0 失败，温度 ≤ 39 ℃）。未做：L-3（24 小时）、F-2 断网重连（用户决定先不测）、F-3 到 F-5、F-8、S-12。报告在 `docs/测试报告.md`。
 - 舵机转动时温度寄存器（63）单次读数会跳变（串口抓包确认回包完整、校验正确，转动 30 秒约 3200 次读取有 9 次跳到 42–60 ℃，测试中见过 102/140/150；静止不出现），曾导致串口和 WiFi 硬件测试约每 5–12 遍偶发失败。2026-12-10 修复（0.2.3）：`read()` 不再检查温度范围；改为一次读 40–70 号寄存器（`readTxRx`，旧固件 `WifiDriver` 仍逐项读）；测试 `Safety` 连续 3 次超温才中止，`test_soak` 用 `sustained_max`。负载改按 BIT10 取符号（真机确认，和飞特官方 Arduino 库一致），电流仍按 BIT15。集成指南的线程安全说明已改为实际情况（单次请求加锁，`stop`/`wait_until_stopped` 多次请求不是原子的）。
-- SDK 已发布到 0.2.2（PyPI）。`wait_until_stopped` 读到不动后隔 40 ms 再确认一次，因为 WiFi 上 action 后第一次读到 moving=0 不可信。
+- SDK 已发布到 0.2.3（PyPI，2026-12-14 上传）。`wait_until_stopped` 读到不动后隔 40 ms 再确认一次，因为 WiFi 上 action 后第一次读到 moving=0 不可信。
 - 板子 `/api/info` 的 `sta_disconnects`、`sta_last_reason`（208）显示它在运动测试期间掉过 2 次线并自动恢复，原因没查明。
 
 ## 测试
