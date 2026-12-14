@@ -13,7 +13,7 @@ import time
 
 import pytest
 
-from conftest import Safety, swing_target
+from conftest import Safety, sustained_max, swing_target
 from waveshare_st3215.servo import Waveshare
 from waveshare_st3215.wifi import http_get
 
@@ -112,5 +112,6 @@ def test_l2_low_amplitude_swing(mode, motion_allowed, recorder):
     print(f"\\n温度 {min(temperatures)} 到 {max(temperatures)} ℃；电压 {min(voltages)} 到 {max(voltages)} V")
     assert not wrong, f"{len(wrong)} 次位置不对，例如 {wrong[:3]}"
     assert recorder.success_rate >= 0.999, recorder.describe()
-    assert max(temperatures) < 55
+    # 单次读数可能跳变，看连续 3 次都达到的温度。
+    assert sustained_max(temperatures) < 55
     assert max(voltages) - min(voltages) < 0.5, "电压波动超过 0.5 V"

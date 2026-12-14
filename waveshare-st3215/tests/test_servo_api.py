@@ -65,6 +65,26 @@ class FakeDriver:
         return 777, 0, 0
 
 
+class BlockDriver(FakeDriver):
+    """有 readTxRx 的驱动（串口和 WiFi 原始包通道），read() 应该一次读完状态段。"""
+
+    def __init__(self):
+        super().__init__()
+        self.memory = bytearray(256)
+        self.memory[40] = 1
+        self.memory[56:58] = (2048).to_bytes(2, "little")
+        self.memory[58:60] = (1024).to_bytes(2, "little")
+        self.memory[60:62] = (0x0474).to_bytes(2, "little")
+        self.memory[62] = 123
+        self.memory[63] = 29
+        self.memory[66] = 1
+        self.memory[69:71] = (7).to_bytes(2, "little")
+
+    def readTxRx(self, servo_id, address, length):
+        self.calls.append(("readTxRx", servo_id, address, length))
+        return list(self.memory[address : address + length]), 0, 0
+
+
 def test_move_to_converts_angle_and_speed():
     driver = FakeDriver()
     Servo(driver, 1).move_to(180, speed=90)
@@ -85,6 +105,27 @@ def test_read_converts_steps_back_to_degrees():
     assert state.temperature == 29
     assert state.moving is False
     assert state.torque is True
+
+
+def test_read_uses_one_block_request():
+    driver = BlockDriver()
+    state = Servo(driver, 1).read()
+    assert driver.calls == [("readTxRx", 1, 40, 31)]
+    assert state.angle_deg == 180
+    assert state.speed_dps == 90
+    assert state.load == -0x074  # BIT10 是方向位
+    assert state.voltage == 12.3
+    assert state.temperature == 29
+    assert state.current == 7
+    assert state.moving is True
+    assert state.torque is True
+
+
+def test_read_returns_a_temperature_spike_as_is():
+    # 舵机转动时温度读数会偶尔跳变，回包本身是完整的，不能当成通信错误。
+    driver = BlockDriver()
+    driver.memory[63] = 150
+    assert Servo(driver, 1).read().temperature == 150
 
 
 def test_stop_uses_the_current_position_as_the_goal():

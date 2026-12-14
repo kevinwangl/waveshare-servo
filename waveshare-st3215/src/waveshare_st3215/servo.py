@@ -5,10 +5,15 @@ import time
 from dataclasses import dataclass
 
 from waveshare_st3215.protocol import (
+    MOVING,
     PRESENT_CURRENT,
     PRESENT_LOAD,
+    PRESENT_POSITION,
+    PRESENT_SPEED,
     PRESENT_TEMPERATURE,
     PRESENT_VOLTAGE,
+    STATUS_FIRST,
+    STATUS_LENGTH,
     TORQUE_ENABLE,
     ServoError,
     check,
@@ -31,8 +36,9 @@ ACTION_SETTLE_S = 0.02
 STOP_CONFIRM_S = 0.04
 
 # 回读值的合理范围。超出就说明回包错位或损坏，不是真实数据，按错误处理。
+# 温度不在这里检查：舵机转动时温度传感器自己会偶尔跳到几十甚至 150 ℃（回包本身完整、
+# 校验正确），这是读数噪声，不是通信错误。判断过热要看连续多次读数，见集成指南。
 SANE_VOLTAGE_V = (5.0, 15.0)
-SANE_TEMPERATURE_C = (-20, 100)
 SANE_ANGLE_DEG = (0.0, 360.0)
 SANE_SPEED_DPS = (-1000.0, 1000.0)
 
@@ -55,6 +61,22 @@ def _signed(driver, value):
     return value
 
 
+# 负载寄存器的方向位是 BIT10，低 10 位是大小（和飞特官方 Arduino 库 ReadLoad 一致）。
+LOAD_SIGN_BIT = 10
+
+
+def _signed_load(value):
+    if value & (1 << LOAD_SIGN_BIT):
+        return -(value & ~(1 << LOAD_SIGN_BIT))
+    return value
+
+
+def _word(driver, low, high):
+    if hasattr(driver, "scs_makeword"):
+        return driver.scs_makeword(low, high)
+    return low | (high << 8)
+
+
 class Servo:
     def __init__(self, driver, servo_id, zero_deg=0.0, invert=False):
         self._driver = driver
@@ -72,6 +94,50 @@ class Servo:
         return model
 
     def read(self):
+        if hasattr(self._driver, "readTxRx"):
+            fields = self._read_block()
+        else:
+            # 旧固件的网页点动驱动只能一项一项读。
+            fields = self._read_fields()
+        position, speed, load, voltage, temperature, current, moving, torque = fields
+        state = ServoState(
+            angle_deg=steps_to_angle(position),
+            speed_dps=steps_to_speed(speed),
+            load=_signed_load(load),
+            voltage=voltage / 10.0,
+            temperature=temperature,
+            current=_signed(self._driver, current),
+            moving=bool(moving),
+            torque=bool(torque),
+        )
+        self._check_sane(state)
+        return state
+
+    def _read_block(self):
+        """一个请求读完 40 到 70 号寄存器，所有字段来自同一时刻，WiFi 上也只有一次往返。"""
+        data, result, error = self._driver.readTxRx(self.id, STATUS_FIRST, STATUS_LENGTH)
+        check(self._driver, result, error)
+        if len(data) != STATUS_LENGTH:
+            raise ServoError(f"舵机 {self.id} 状态回包长度 {len(data)}，应为 {STATUS_LENGTH}")
+
+        def byte(address):
+            return data[address - STATUS_FIRST]
+
+        def word(address):
+            return _word(self._driver, byte(address), byte(address + 1))
+
+        return (
+            _signed(self._driver, word(PRESENT_POSITION)),
+            _signed(self._driver, word(PRESENT_SPEED)),
+            word(PRESENT_LOAD),
+            byte(PRESENT_VOLTAGE),
+            byte(PRESENT_TEMPERATURE),
+            word(PRESENT_CURRENT),
+            byte(MOVING),
+            byte(TORQUE_ENABLE),
+        )
+
+    def _read_fields(self):
         position, result, error = self._driver.ReadPos(self.id)
         check(self._driver, result, error)
         speed, result, error = self._driver.ReadSpeed(self.id)
@@ -88,25 +154,13 @@ class Servo:
         check(self._driver, result, error)
         torque, result, error = self._driver.read1ByteTxRx(self.id, TORQUE_ENABLE)
         check(self._driver, result, error)
-        state = ServoState(
-            angle_deg=steps_to_angle(position),
-            speed_dps=steps_to_speed(speed),
-            load=_signed(self._driver, load),
-            voltage=voltage / 10.0,
-            temperature=temperature,
-            current=_signed(self._driver, current),
-            moving=bool(moving),
-            torque=bool(torque),
-        )
-        self._check_sane(state)
-        return state
+        return position, speed, load, voltage, temperature, current, moving, torque
 
     def _check_sane(self, state):
         ranges = (
             ("角度", state.angle_deg, SANE_ANGLE_DEG),
             ("速度", state.speed_dps, SANE_SPEED_DPS),
             ("电压", state.voltage, SANE_VOLTAGE_V),
-            ("温度", state.temperature, SANE_TEMPERATURE_C),
         )
         for name, value, (low, high) in ranges:
             if not low <= value <= high:

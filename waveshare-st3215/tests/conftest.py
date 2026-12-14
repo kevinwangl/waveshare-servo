@@ -68,6 +68,16 @@ MIN_ANGLE, MAX_ANGLE = 15.0, 345.0
 MAX_TEMPERATURE_C = 55
 VOLTAGE_RANGE_V = (9.0, 14.5)
 MAX_CONSECUTIVE_ERRORS = 5
+# 舵机转动时温度读数会偶尔跳变（实测转动 30 秒里有 9 次跳到 42 到 60 ℃，测试中见过 150 ℃），
+# 连续这么多次超限才算真的过热。
+OVERHEAT_READINGS = 3
+
+
+def sustained_max(values, count=OVERHEAT_READINGS):
+    """连续 count 次读数都达到的最高值，单次跳变不算。读数不够 count 次时返回其中最小值。"""
+    if len(values) < count:
+        return min(values) if values else None
+    return max(min(values[i : i + count]) for i in range(len(values) - count + 1))
 
 
 def clamp_target(angle):
@@ -85,6 +95,7 @@ class Safety:
     def __init__(self, servo):
         self.servo = servo
         self.consecutive_errors = 0
+        self.hot_readings = 0
 
     def note(self, ok):
         self.consecutive_errors = 0 if ok else self.consecutive_errors + 1
@@ -96,8 +107,11 @@ class Safety:
             state = self.servo.read()
         except Exception:  # noqa: BLE001 读不到状态由各用例自己的统计处理
             return None
-        if state.temperature >= MAX_TEMPERATURE_C:
-            pytest.fail(f"舵机温度 {state.temperature} ℃ 达到中止条件 {MAX_TEMPERATURE_C} ℃")
+        self.hot_readings = self.hot_readings + 1 if state.temperature >= MAX_TEMPERATURE_C else 0
+        if self.hot_readings >= OVERHEAT_READINGS:
+            pytest.fail(
+                f"舵机温度连续 {OVERHEAT_READINGS} 次达到中止条件 {MAX_TEMPERATURE_C} ℃（最近一次 {state.temperature} ℃）"
+            )
         if not VOLTAGE_RANGE_V[0] <= state.voltage <= VOLTAGE_RANGE_V[1]:
             pytest.fail(f"电压 {state.voltage} V 超出 {VOLTAGE_RANGE_V}，中止测试")
         return state

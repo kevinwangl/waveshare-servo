@@ -52,7 +52,7 @@ GitHub：`https://github.com/kevinwangl/waveshare-servo`，**公开仓库**。�
 - `zero_deg`、`invert` 只在软件里生效，不写 EPROM。不要改 ID、波特率、中位校准、轮模式、步进模式。
 - `Waveshare` 支持 `with`，退出自动 `close()`。SDK 不是线程安全的（没有锁），已写进集成指南。`read().angle_deg` 返回实际角度，不反向应用 `zero_deg`/`invert`。加速度固定 50。
 - 串口 `open()` 会等板子开机扫描结束：反复 ping 舵机 1，最多 5 秒（`ready_timeout`、`probe_id`），超时不报错。根因（2026-12-10 串口抓开机输出确认）：板子自动复位电路 RTS→EN、DTR→GPIO0。macOS/Linux 打开串口时驱动把 DTR、RTS 都置高，pyserial 的 open() 再先清 DTR、后清 RTS，中间一瞬间 DTR 低、RTS 高 = 复位波形，ESP32 打印 `rst:0x1 (POWERON_RESET),boot:0x13`。一次 ioctl（TIOCMBIC）同时清两根线就不复位，已在 `transport.open_serial` 修复，打开后首次 ping 约 14ms（之前要 2.2s）。其他串口工具（screen、miniterm、Arduino 串口监视器）仍会复位板子。没接舵机 1 时每次打开多等 5 秒。
-- 待处理：`sync_move` 忽略每个舵机的 `zero_deg`、`invert`；负载按 BIT15 取符号，文档说方向位是 BIT10，待真机确认；缺状态字节（0x41）解析、RESET（0x0A）、SYNC READ（0x82）。
+- 待处理：`sync_move` 忽略每个舵机的 `zero_deg`、`invert`；缺状态字节（0x41）解析、RESET（0x0A）、SYNC READ（0x82）。
 - 待决定：`.kiro/steering` 是否继续公开；`firmware/SCServo/examples/` 是否保留；固件里没用的 ESP-NOW 主从功能；旧固件兼容代码（`wifi.py` 的 `WifiDriver`、`test_hardware_wifi.py`）；WiFi 硬件测试写死 `192.168.4.1`，局域网下跑不了。
 
 ## 稳定性测试（2026-12-10）
@@ -63,6 +63,7 @@ GitHub：`https://github.com/kevinwangl/waveshare-servo`，**公开仓库**。�
 - `/api/info` 新增 `sta_disconnects`、`sta_last_reason`、`rssi`、`uptime_s`、`free_heap`、`min_free_heap`，可用来发现掉线、意外重启和内存泄漏。
 - 固件 TCP 8888 只保留一个客户端，新连接顶替旧连接。
 - 2026-12-10 稳定性测试已跑：故障注入、运动类、恢复、2 小时长稳（WiFi 只读 1 小时 29855 次读取 0 失败，串口运动 1 小时 2876 次 0 失败，温度 ≤ 39 ℃）。未做：L-3（24 小时）、F-2 断网重连（用户决定先不测）、F-3 到 F-5、F-8、S-12。报告在 `docs/测试报告.md`。
+- 舵机转动时温度寄存器（63）单次读数会跳变（串口抓包确认回包完整、校验正确，转动 30 秒约 3200 次读取有 9 次跳到 42–60 ℃，测试中见过 102/140/150；静止不出现），曾导致串口和 WiFi 硬件测试约每 5–12 遍偶发失败。2026-12-10 修复（0.2.3）：`read()` 不再检查温度范围；改为一次读 40–70 号寄存器（`readTxRx`，旧固件 `WifiDriver` 仍逐项读）；测试 `Safety` 连续 3 次超温才中止，`test_soak` 用 `sustained_max`。负载改按 BIT10 取符号（真机确认，和飞特官方 Arduino 库一致），电流仍按 BIT15。集成指南的线程安全说明已改为实际情况（单次请求加锁，`stop`/`wait_until_stopped` 多次请求不是原子的）。
 - SDK 已发布到 0.2.2（PyPI）。`wait_until_stopped` 读到不动后隔 40 ms 再确认一次，因为 WiFi 上 action 后第一次读到 moving=0 不可信。
 - 板子 `/api/info` 的 `sta_disconnects`、`sta_last_reason`（208）显示它在运动测试期间掉过 2 次线并自动恢复，原因没查明。
 
