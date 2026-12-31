@@ -14,6 +14,10 @@ const char* AP_PWD  = "12345678";
 #ifndef STA_PWD
 #define STA_PWD ""
 #endif
+// 局域网是否关闭 11n（1 = 只用 11b/g）。原因见 CONNECT.h 的 setSTA()。
+#ifndef STA_DISABLE_11N
+#define STA_DISABLE_11N 1
+#endif
 // 局域网里的 mDNS 名字，电脑用 st-bridge.local 访问。
 #ifndef MDNS_HOSTNAME
 #define MDNS_HOSTNAME "st-bridge"
@@ -80,6 +84,8 @@ bool SERIAL_FORWARDING = true;
 
 // 固件版本，网页 /api/info 返回，SDK 用它判断能否走 TCP 原始包通道。
 #define FW_VERSION "st-bridge-1"
+// 构建标识，/api/info 的 fw_build 返回。st-bridge-1 是协议版本，SDK 不看这个字段。
+#define FW_BUILD "2026-12-31-stable"
 #define BRIDGE_TCP_PORT 8888
 
 // USB 串口专门给应用收发舵机包，调试文字默认不输出。改成 1 才打印。
@@ -119,6 +125,7 @@ int    WIFI_RSSI;
 #include "RGB_CTRL.h"
 #include "STSCTRL.h"
 #include "BUS.h"
+#include "NETDIAG.h"
 #include "CONNECT.h"
 #include "BOARD_DEV.h"
 
@@ -157,6 +164,8 @@ void setup() {
   bridgeBegin();
 
   threadInit();
+
+  netdiagBegin();
 }
 
 

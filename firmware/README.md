@@ -10,6 +10,7 @@
 - USB 串口不再输出调试文字（`DEBUG_SERIAL` 默认 0），也去掉了 USB 上的 JSON 命令。
 - 删除了写 EPROM 的功能：中位校准、舵机模式、电机模式、改 ID，以及网页上的转发开关。
 - 舵机回包超时从 100 ms 改为 10 ms。
+- 局域网默认只用 11b/g（`STA_DISABLE_11N`），并定时 ping 网关，单播下行断了就记录现场后重新连接 AP（`NETDIAG.h`，结果在 `/api/netdiag`）。原因见 `docs/局域网单播故障排查.md`。`/api/info` 的 `fw_build` 是构建标识。
 
 Windows 上用 `build.ps1` 和 `flash.ps1`（见第 8 节），macOS 上用下面两个脚本：
 
@@ -24,6 +25,7 @@ firmware/
 ├── flash.sh         刷写脚本
 ├── check_otadata.py flash.sh 用来判断 bootloader 会启动哪个应用分区
 ├── check_partitions.py flash.sh 用来判断板上分区表有没有 MD5、布局是否一致
+├── tools/           局域网监控脚本 monitor_board.sh、netdiag_logger.sh（用法见脚本开头）
 ├── build/           编译产物和日志（git 忽略）
 └── backups/         刷写前的 flash 备份（git 忽略）
 ```

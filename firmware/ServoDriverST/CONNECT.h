@@ -236,17 +236,30 @@ void webCtrlServer(){
   // SDK 用它判断固件是否支持 TCP 原始包通道。
   server.on("/api/info", [](){
     String info = "{\"firmware\":\"ServoDriverST\",\"version\":\"" FW_VERSION "\"";
+    info += ",\"fw_build\":\"" FW_BUILD "\"";
     info += ",\"bridge_port\":" + String(BRIDGE_TCP_PORT);
     info += ",\"mdns\":\"" MDNS_HOSTNAME ".local\"";
     info += ",\"sta_connected\":" + String(WiFi.status() == WL_CONNECTED ? "true" : "false");
     info += ",\"sta_disconnects\":" + String((uint32_t)STA_DISCONNECTS);
     info += ",\"sta_last_reason\":" + String((uint32_t)STA_LAST_REASON);
     info += ",\"rssi\":" + String(WiFi.status() == WL_CONNECTED ? WiFi.RSSI() : 0);
+    info += ",\"sta_ip\":\"" + WiFi.localIP().toString() + "\"";
+    info += ",\"bssid\":\"" + WiFi.BSSIDstr() + "\"";
+    info += ",\"channel\":" + String(WiFi.channel());
+    info += ",\"sta_11n\":" + String(STA_DISABLE_11N ? "false" : "true");
+    info += ",\"gw_fail_rounds\":" + String((uint32_t)ndGwFailRounds);
+    info += ",\"stalls\":" + String((uint32_t)ndStalls);
     info += ",\"uptime_s\":" + String((uint32_t)(millis() / 1000));
     info += ",\"free_heap\":" + String((uint32_t)ESP.getFreeHeap());
     info += ",\"min_free_heap\":" + String((uint32_t)ESP.getMinFreeHeap());
     info += ",\"byte_order\":\"little\",\"serial_forwarding\":true}";
     server.send(200, "application/json", info);
+  });
+
+  // 单播下行故障的诊断结果，见 NETDIAG.h。?capture=1 立即抓一次基线（约 20 秒后再读）。
+  server.on("/api/netdiag", [](){
+    if(server.hasArg("capture")){ndCaptureRequest = true;}
+    server.send(200, "application/json", netdiagJson());
   });
 
   // Start server
@@ -300,6 +313,12 @@ void setSTA(){
   WiFi.setHostname(MDNS_HOSTNAME);
   WiFi.setAutoReconnect(true);
   WiFi.onEvent(onStaDisconnected, ARDUINO_EVENT_WIFI_STA_DISCONNECTED);
+#if STA_DISABLE_11N
+  // 局域网只用 11b/g，不用 11n。公司华为 AP 发给本机的单播全走 11n 的 A-MPDU，
+  // 实测每隔几十分钟到十几小时会卡住单播下行，只有重新关联才恢复（见 NETDIAG.h）。
+  // 关掉 11n 后 AP 不再用聚合发送，用来验证并规避这个问题。热点不受影响。
+  esp_wifi_set_protocol(WIFI_IF_STA, WIFI_PROTOCOL_11B | WIFI_PROTOCOL_11G);
+#endif
   WiFi.begin(STA_SSID, STA_PWD);
 }
 
